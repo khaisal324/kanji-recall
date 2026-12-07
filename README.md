@@ -10,4 +10,4 @@
 
 GitHub Pages bersifat publik. Jangan unggah password, Supabase secret key, atau service_role key. Proyek ini menggunakan aset statis dan pustaka Supabase dari CDN; fitur login memerlukan internet dan konfigurasi tambahan sesuai `PANDUAN_SUPABASE.md`.
 
-Statistik lokal browser pada preview Arena tidak otomatis berpindah ke domain GitHub Pages. Sebelum pindah, jika ingin membawa statistik lama, sinkronkan terlebih dahulu ke akun Supabase dari preview, kemudian masuk dengan akun yang sama di situs GitHub Pages. URL/key Supabase perlu diatur di setiap browser. Tambahkan URL situs GitHub Pages di Supabase Authentication → URL Configuration untuk konfirmasi email.
+Statistik lokal browser pada preview Arena tidak otomatis berpindah ke domain GitHub Pages. Sebelum pindah, jika ingin membawa statistik lama, sinkronkan terlebih dahulu ke akun Supabase dari preview, kemudian masuk dengan akun yang sama di situs GitHub Pages. URL/key Supabase perlu diatur di setiap browser. Tambahkan URL situs GitHub Pages di Supabase Authentication → URL Configuration untuk konfirmasi email..
