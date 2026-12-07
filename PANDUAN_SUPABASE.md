@@ -1,0 +1,10 @@
+# Menghubungkan Kanji Recall ke Supabase
+
+1. Di Supabase Dashboard, buka proyek Anda, lalu buka SQL Editor. Tempel dan jalankan isi `supabase_setup.sql`. SQL ini membuat tabel event dan RLS agar pengguna hanya bisa membaca, menambah, dan menghapus datanya sendiri.
+2. Di Authentication → Providers, aktifkan Email. Bila email confirmation aktif, pengguna perlu membuka tautan konfirmasi sebelum masuk. Pastikan Site URL di Authentication → URL Configuration mengarah ke alamat aplikasi yang digunakan. Jika ingin login dari perangkat lain, deploy aplikasi ini ke alamat HTTPS yang dapat diakses perangkat tersebut.
+3. Di Project Settings → API / Connect, salin Project URL dan publishable key atau legacy anon key. Jangan gunakan secret key atau service_role key di browser, dan jangan kirim password ke siapa pun.
+4. Di aplikasi, klik **Masuk / Daftar**, buka **Pengaturan koneksi Supabase**, masukkan URL dan key, lalu simpan. Daftar atau masuk dengan email dan kata sandi. Lakukan konfigurasi URL/key pada tiap perangkat/browser yang menggunakan aplikasi.
+5. Statistik lokal browser akan disalin ke akun saat pertama berhasil sinkron. Data lokal baru yang dibuat setelah logout juga akan digabung saat login. Karena data versi lama tidak memiliki timestamp per kata, jika kata yang sama sudah ada di cloud, jawaban cloud diprioritaskan. Data lokal tidak dihapus sampai unggahan migrasi berhasil.
+6. Sesi yang selesai saat login dikirim ke cloud. Jika gagal, sesi disimpan di antrean browser per akun dan bisa dicoba kembali melalui **Sinkronkan sekarang**. Jangan hapus data browser sebelum sinkronisasi sukses. Reset saat login menghapus data cloud akun dan antrean lokal akun tersebut.
+
+Mastery dibangun ulang dari sesi dan jawaban terakhir per kata. Untuk sesi pada perangkat berbeda, urutan memakai waktu perangkat, jadi pastikan jam perangkat benar. Tabel ini menyimpan event, bukan soal yang tidak diselesaikan. Versi ini memerlukan internet dan pustaka Supabase dari CDN. Untuk produksi, atur redirect URL dan layanan email Supabase sesuai domain serta pertimbangkan batas ukuran/retensi data.
