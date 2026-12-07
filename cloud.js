@@ -6,7 +6,7 @@ const dialog=document.querySelector('#accountDialog'),message=document.querySele
 const byId=id=>document.getElementById(id);
 function msg(text,err=false){message.textContent=text;message.classList.toggle('error',err)}
 function cloudStatus(text){statusText.textContent=text}
-function setBusy(b){syncing=b;document.querySelector('#start').disabled=b||!selected.size;byId('syncNow').disabled=b;byId('logout').disabled=b}
+function setBusy(b){syncing=b;document.querySelector('#start').disabled=b||!selectedPool().length;byId('syncNow').disabled=b;byId('logout').disabled=b}
 function pendingKey(){return 'kanji_pending_'+window.cloudUser.id}
 function pendingRead(){try{return JSON.parse(localStorage.getItem(pendingKey())||'[]')}catch(e){return []}}
 function pendingWrite(rows){localStorage.setItem(pendingKey(),JSON.stringify(rows))}
