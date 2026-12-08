@@ -32,7 +32,7 @@ Cari kanji, kosakata, atau arti, filter berdasarkan hari, dan jelajahi berdasark
 
 ### Online: main ramai-ramai
 
-Dari halaman **PvP**, pilih **Main ramai-ramai**. Host memilih hari, waktu per soal, dan room publik atau privat. Bagikan kode room atau gunakan daftar room publik.
+Di halaman **PvP**, pilih **Buat room → Ramai-ramai**. Host memilih hari, waktu per soal, dan room publik atau privat. Bagikan kode room atau gunakan daftar room publik. Halaman PvP juga menyediakan pencarian otomatis 1 vs 1 dan kolom kode untuk kedua jenis room.
 
 - Minimal 2 dan maksimal **40 pemain**, serta maksimal 40 spectator tambahan. Pengunjung berkode dapat memilih masuk sebagai pemain atau spectator; room publik yang sudah bermain dapat ditonton.
 - Semua pemain aktif mendapat soal yang sama. Setiap pemain memiliki tiga hati; jawaban salah atau timeout mengurangi satu hati. Pemain yang gugur otomatis menjadi spectator.
@@ -64,7 +64,12 @@ HTML, CSS, dan JavaScript; autentikasi dan fitur online menggunakan Supabase; ho
 
 ## Update log
 
-### Pembaruan terbaru — mode ramai-ramai
+### Pembaruan terbaru — navigasi online
+
+- Menyatukan pencarian lawan otomatis, gabung dengan kode, room publik, dan pembuatan room di halaman awal PvP.
+- Memisahkan pengaturan room 1 vs 1 dan ramai-ramai setelah memilih jenis room.
+
+### Sebelumnya — mode ramai-ramai
 
 - Menambahkan room publik dan privat, kapasitas hingga 40 pemain dan spectator, tiga hati, eliminasi, serta babak penentuan.
 - Menambahkan penanganan timeout, pemutusan koneksi, dan tampilan cara baca setelah soal sebelumnya.
