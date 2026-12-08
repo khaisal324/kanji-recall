@@ -35,9 +35,10 @@ Cari kanji, kosakata, atau arti, filter berdasarkan hari, dan jelajahi berdasark
 Di halaman **PvP**, pilih **Buat room → Ramai-ramai**. Host memilih hari, waktu per soal, dan room publik atau privat. Bagikan kode room atau gunakan daftar room publik. Halaman PvP juga menyediakan pencarian otomatis 1 vs 1 dan kolom kode untuk kedua jenis room.
 
 - Minimal 2 dan maksimal **40 pemain**, serta maksimal 40 spectator tambahan. Pengunjung berkode dapat memilih masuk sebagai pemain atau spectator; room publik yang sudah bermain dapat ditonton.
-- Semua pemain aktif mendapat soal yang sama. Setiap pemain memiliki tiga hati; jawaban salah atau timeout mengurangi satu hati. Pemain yang gugur otomatis menjadi spectator.
-- Pertandingan berlanjut sampai satu pemain bertahan. Jika semua pemain tersisa gugur pada soal yang sama, mereka kembali dengan satu hati untuk babak penentuan. Setelah seluruh bank soal terpilih digunakan, soal diacak ulang dan permainan berlanjut.
-- Meninggalkan pertandingan tidak menghentikan waktu; soal yang terlewat dihitung salah. Jika semua pemain aktif terputus selama lima menit, room ditutup ketika diperiksa kembali.
+- Semua pemain menjawab soal yang sama hingga jumlah soal yang diatur host habis. Batas maksimal jumlah soal menyesuaikan materi hari yang dipilih. Tidak ada eliminasi atau sistem hati pada mode ini.
+- Jawaban benar memperoleh hingga 100 poin per soal. Poin berkurang secara proporsional terhadap waktu yang dipakai; jawaban salah atau timeout mendapat 0 poin. Penghitungan berdasarkan waktu penerimaan di server, sehingga latensi jaringan dapat memengaruhi poin.
+- Skor diperbarui setiap soal berakhir. Setelah sesi selesai, leaderboard room menampilkan semua pemain dan menandai tiga peringkat teratas. Skor yang sama berbagi peringkat.
+- Meninggalkan pertandingan tidak menghentikan waktu; soal yang terlewat dihitung salah. Jika semua pemain terputus selama lima menit, room ditutup ketika diperiksa kembali.
 - **Status uji:** alur dan aturan telah diuji dengan simulasi; kestabilan dengan 40 pengguna nyata secara bersamaan belum teruji. Hasil mode ramai-ramai **belum masuk leaderboard atau riwayat PvP 1 vs 1**.
 
 ### Akun, leaderboard, dan badge
@@ -64,7 +65,26 @@ HTML, CSS, dan JavaScript; autentikasi dan fitur online menggunakan Supabase; ho
 
 ## Update log
 
-### Pembaruan terbaru — navigasi online
+### Pembaruan terbaru — duel kura-kura 1 vs 1
+
+- Menambahkan tampilan dua kura-kura untuk duel 1 vs 1, dengan gerakan mengikuti jumlah jawaban benar yang sudah selesai dinilai dan indikator tiga hati.
+- Menambahkan pesan penyemangat serta tampilan akhir untuk menang, kalah, atau seri, tanpa mengubah aturan atau penilaian 1 vs 1.
+- Tampilan baru perlu diuji bersama pemain sungguhan sebelum dipakai dalam kelas.
+
+### Pembaruan terbaru — balapan kura-kura mode ramai-ramai
+
+- Mengganti mobil dengan kura-kura lucu tampak samping: tiap pemain punya satu kura-kura yang melangkah perlahan setiap jawaban benar, sejauh poin yang didapat. Kura-kura menggerakkan kaki, menoleh, berkedip, dan melompat kecil senang saat maju; pemimpin memakai mahkota.
+- Kamera berpusat pada kura-kura pemain sendiri (penonton mengikuti pemimpin), jadi meski tertinggal kura-kuranya tetap terlihat dan bisa disemangati — ada balon kata penyemangat dan hati saat maju. Kura-kura yang menyalip berkomentar "Duluan ya~".
+- Lintasan berisi rumput, bunga, jamur, kupu-kupu, awan, dan garis finis berisi salad 🥬. Chip HUD memberi tahu posisi (memimpin / selisih poin dari pemimpin), peta lintasan kecil menampilkan semua kura-kura dan jendela kamera; ketuk peta untuk mengintip lawan, tombol "Kura-kuraku" untuk kembali.
+- Notifikasi "Naik posisi", "Disalip", podium 🐢 dan confetti di akhir; mendukung prefers-reduced-motion. File `group-race.js` + `style.css`; aset naik ke v27. Backend tidak berubah.
+
+### Sebelumnya — poin dan leaderboard room
+
+- Mengganti sistem survival mode ramai-ramai dengan jumlah soal terbatas yang diatur host dan poin berdasarkan kecepatan menjawab.
+- Menambahkan leaderboard room dan penanda tiga peringkat teratas; skor sama berbagi peringkat. Spectator tetap tersedia.
+- Mode 1 vs 1 tidak berubah. Room survival versi lama tidak diteruskan ke mode poin; selesaikan room lama sebelum memperbarui halaman.
+
+### Sebelumnya — navigasi online
 
 - Menyatukan pencarian lawan otomatis, gabung dengan kode, room publik, dan pembuatan room di halaman awal PvP.
 - Memisahkan pengaturan room 1 vs 1 dan ramai-ramai setelah memilih jenis room.
