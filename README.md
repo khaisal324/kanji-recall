@@ -121,3 +121,9 @@ HTML, CSS, dan JavaScript; autentikasi dan fitur online menggunakan Supabase; ho
 
 - Menambahkan materi Day 1–16 dan 18–28, jawaban ketik, pilihan beberapa hari, timer, statistik, dan mastery.
 - Menambahkan login email, sinkronisasi progres Supabase, serta pustaka kanji berdasarkan bushu dan bentuk serupa.
+
+### Grup belajar
+
+Masuk akun lalu buka **Grup belajar**. Pengguna dapat membuat grup privat (kode) atau grup publik; kedua jalur tetap membutuhkan persetujuan ketua/admin. Ketua mengubah pengaturan, mengangkat/mencabut admin, atau menghapus grup. Ketua dan admin dapat menyetujui/menolak permintaan serta mengeluarkan anggota biasa; hanya ketua yang dapat mencabut admin. Anggota dapat keluar sendiri. Pemindahan kepemilikan belum tersedia.
+
+Seluruh anggota yang disetujui dapat melihat username dan progres kanji/kosakata anggota lain, termasuk riwayat latihan serta mastery per hari yang sudah tersinkron. Email tidak ditampilkan. Atur username melalui profil Leaderboard; visibilitas grup terpisah dari pilihan tampil di leaderboard. Data offline atau yang belum tersinkron belum terlihat. Penghapusan atau keluar grup tidak menghapus statistik pribadi. Akses divalidasi pada RPC Supabase dan tabel grup tidak dibuka langsung ke browser.

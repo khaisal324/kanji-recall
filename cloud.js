@@ -11,7 +11,7 @@ function pendingKey(){return 'kanji_pending_'+window.cloudUser.id}
 function pendingRead(){try{return JSON.parse(localStorage.getItem(pendingKey())||'[]')}catch(e){return []}}
 function pendingWrite(rows){localStorage.setItem(pendingKey(),JSON.stringify(rows))}
 function newId(){return crypto.randomUUID()}
-function updateAccount(){let signed=!!window.cloudUser;byId('signedIn').classList.toggle('hidden',!signed);byId('signedOut').classList.toggle('hidden',signed);byId('accountOpen').textContent=signed?'Akun':'Masuk / Daftar';byId('accountEmail').textContent=signed?window.cloudUser.email:'';window.dispatchEvent(new Event('kanji:board-refresh'));}
+function updateAccount(){let signed=!!window.cloudUser;byId('signedIn').classList.toggle('hidden',!signed);byId('signedOut').classList.toggle('hidden',signed);byId('accountOpen').textContent=signed?'Akun':'Masuk / Daftar';byId('accountEmail').textContent=signed?window.cloudUser.email:'';window.dispatchEvent(new Event('kanji:board-refresh'));window.dispatchEvent(new Event('kanji:account-changed'));}
 function buildClient(){if(!window.supabase){msg('Pustaka Supabase gagal dimuat. Periksa koneksi internet dan muat ulang halaman.',true);return false}try{client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);return true}catch(e){msg('Koneksi Supabase gagal: '+e.message,true);return false}}
 function row(id,payload,createdAt){return {id,user_id:window.cloudUser.id,created_at:createdAt||new Date().toISOString(),payload}}
 async function insertRows(rows){if(!rows.length)return;let {error}=await client.from('kanji_quiz_events').upsert(rows,{onConflict:'id',ignoreDuplicates:true});if(error)throw error}
