@@ -260,3 +260,44 @@ html[data-theme="dark"] body{background:#17221a;background-image:radial-gradient
 @media(max-width:380px){.mobile-brand b{font-size:10px}.theme-toggle,.motion-toggle{padding:6px}.account-button{font-size:9px}.welcome-art{width:115px;margin-right:-20px}.welcome-hero h1{font-size:32px}}
 .page-guide{display:flex;align-items:center;gap:14px;margin:25px 0 0;padding:16px 19px;border:1px solid #e2ecdf;border-radius:14px;background:linear-gradient(105deg,#eef6ea,#f9fbf5);color:#577952}.page-guide-icon{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;background:#dfedd9;color:#769d6e;border-radius:12px;font-size:22px}.page-guide>div{flex:1}.page-guide strong,.page-guide small{display:block}.page-guide strong{font-size:12px}.page-guide small{font-size:10px;line-height:1.5;color:#8c9e86;margin-top:5px}.page-guide-spark{font-size:21px;color:#c7d8c0}.page-guide+.library-card{margin-top:14px}.vocab-guide+.vocab-warning{margin:12px 0 18px}.vocab-warning{padding:12px 15px}
 html[data-theme="dark"] .page-guide{background:#293f2d;border-color:#3c5540;color:#dfedda}html[data-theme="dark"] .page-guide-icon{background:#3b573d;color:#c3ddbd}html[data-theme="dark"] .page-guide small{color:#b3c5ac}html[data-theme="dark"] .online-hero,html[data-theme="dark"] .pvp-rule-strip span{background:#2d4431;border-color:#405c42;color:#d8e8d3}html[data-theme="dark"] .online-hero h2,html[data-theme="dark"] .online-card h2,html[data-theme="dark"] .online-rooms h2{color:#e2efdd}html[data-theme="dark"] .online-hero p,html[data-theme="dark"] .online-card p,html[data-theme="dark"] .online-rooms p{color:#b4c5ae}
+
+/* Quiz on phones and tablets: keep the kanji in place when the keyboard opens. */
+.quiz-card .kanji{font-size:clamp(34px,7vw,64px);line-height:1.18;word-break:normal;overflow-wrap:anywhere;transition:font-size .2s}
+.answer-dock .answer-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;font-size:10px;color:#9baa95}
+.answer-dock .answer-tools button{border:0;background:none;color:#7c927b;font-size:10px;font-weight:700;padding:6px 2px;text-decoration:underline;text-underline-offset:3px}
+.answer-dock .answer-tools button:hover{color:#48623f}
+.answer-dock.answered{display:none}
+.answer-input.auto-right{border-color:#9dc298;box-shadow:0 0 0 3px #eaf5e6;background:#f8fcf5}
+.answer-input.auto-miss{border-color:#e3bcab;box-shadow:0 0 0 3px #fcf0e9}
+.answer-dock .answer-input{font-size:16px}
+html[data-theme="dark"] .answer-tools{color:#a9bca3}html[data-theme="dark"] .answer-tools button{color:#c2d6bb}html[data-theme="dark"] .answer-input{background:#26382a;border-color:#456047;color:#e9f3e4}html[data-theme="dark"] .answer-input.auto-right{background:#2b4630;border-color:#7cac74}
+@media(max-width:750px){
+  .content{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  .quiz-head{position:sticky;top:0;z-index:30;background:rgba(248,250,244,.97);backdrop-filter:blur(7px);margin:0 -2px;padding:8px 2px}
+  .quiz-head .back{padding:8px 0;font-size:13px}
+  .quiz-head+.progress{margin:9px 0 12px}
+  html[data-theme="dark"] .quiz-head{background:rgba(23,34,26,.96)}
+  #quiz .quiz-card,#pvp .quiz-card{margin-top:0;padding:16px 15px 13px}
+  #quiz .quiz-meta,#pvp .quiz-meta{font-size:10px}
+  .quiz-card .kanji{margin:9px 0 5px;min-height:1.15em}
+  .quiz-card .quiz-prompt{font-size:11px;line-height:1.45;margin:2px 0 0}
+  #quiz .timer,#pvp .timer{margin-top:9px;padding:4px 11px;font-size:12px}
+  .quiz-card .answer{margin:10px 0;padding:12px 14px;text-align:left}
+  .quiz-card .answer strong{font-size:19px;margin-bottom:4px}
+  .quiz-card .answer p{font-size:11px}
+  .quiz-card .feedback-icon{font-size:14px}
+  .quiz-actions{margin-top:10px}
+  .answer-dock .answer-input{padding:11px 13px}
+  .answer-dock .answer-tools{margin-top:5px}
+  .quiz-card .primary{margin-top:9px;padding:12px 15px;text-align:center}
+  .quiz-card .primary span{float:none;margin-left:5px}
+  .quiz-card .celebration{display:none}
+  .pvp-layout .duel-card,.race-card{margin-bottom:2px}
+}
+@media(max-width:750px) and (max-height:520px){
+  .quiz-card .kanji{font-size:30px;margin:5px 0 2px}
+  .quiz-card .quiz-prompt{display:none}
+  #quiz .timer{padding:2px 9px;font-size:11px}
+  .answer-dock .answer-tools{margin-top:3px}
+}
+@supports (height:100dvh){.app{min-height:100dvh}}
