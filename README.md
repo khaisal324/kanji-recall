@@ -21,7 +21,7 @@ Selain memilih hari, latihan pribadi menyediakan tiga kategori gabungan dari sel
 
 ### Kosakata Indonesia → Jepang (preview terbatas)
 
-Mode pilihan ganda terpisah: pertanyaan dalam bahasa Indonesia, empat pilihan Jepang, beberapa hari, jumlah soal dan timer per soal. Kata kerja menggunakan bentuk kamus. Statistik dan mastery tersimpan terpisah dari kanji; jika masuk akun, progres disinkronkan. Sesi kosakata tidak dihitung dalam leaderboard kanji.
+Mode pilihan ganda terpisah: pertanyaan dalam bahasa Indonesia, empat pilihan dalam hiragana atau katakana, beberapa hari, jumlah soal dan timer per soal. Kata kerja menggunakan bentuk kamus. Statistik dan mastery tersimpan terpisah dari kanji; jika masuk akun, progres disinkronkan. Sesi kosakata tidak dihitung dalam leaderboard kanji.
 
 **Cakupan:** 1.690 butir dari 27 PDF (Day 1–16, 18, 20–29) tersedia. Day 17 dan 19 belum diterima. Terjemahan dipilih untuk latihan dan mungkin bergantung pada konteks. Materi mengikuti PDF dan beberapa istilah mungkin berada di luar N5/N4; mastery hanya mencakup hari yang tersedia.
 
