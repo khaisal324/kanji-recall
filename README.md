@@ -25,10 +25,11 @@ Cari kanji, kosakata, atau arti, filter berdasarkan hari, dan jelajahi berdasark
 
 ### Online: PvP 1 vs 1
 
-- Buat room berkode untuk teman atau cari lawan otomatis. Soal dan timer sama bagi kedua pemain.
-- Host room privat dapat memilih hari, jumlah soal, dan waktu per soal. Pencarian otomatis menggunakan pengaturan standar aplikasi.
-- Tiga kesalahan atau timeout yang terkumpul selama pertandingan menyebabkan gugur. Jika kedua pemain mencapai kesalahan ketiga pada soal yang sama, hasilnya seri.
-- Jika soal habis sebelum ada yang gugur, skor dan waktu jawaban benar digunakan untuk menentukan hasil. Jawaban salah menampilkan cara baca yang benar. Riwayat pertandingan tersedia pada halaman PvP.
+- Buat room berkode atau cari lawan otomatis. Kedua pemain menggunakan permainan poin dan animasi kura-kura yang sama dengan mode ramai-ramai; tidak ada lagi sistem tiga hati di room baru.
+- Host room privat memilih hari, jumlah soal, dan waktu per soal. Pencarian otomatis menggunakan 10 soal dari semua hari dan 15 detik per soal.
+- Jawaban benar memperoleh hingga 100 poin berdasarkan kecepatan; salah atau timeout mendapat 0. Setelah soal habis, skor tertinggi menang; skor sama seri.
+- Pemain yang sengaja keluar kalah. Jika koneksi terputus, pemain punya 30 detik untuk kembali; jika gagal, ia kalah dan lawan yang tersisa menang. Penilaian, waktu dan status ditetapkan server.
+- Riwayat 1 vs 1 dan badge lawan tersedia. Nilai untuk leaderboard harian tetap memakai jumlah benar dan akurasi, bukan total poin kecepatan room.
 
 ### Online: main ramai-ramai
 
@@ -38,7 +39,7 @@ Di halaman **PvP**, pilih **Buat room → Ramai-ramai**. Host memilih hari, wakt
 - Semua pemain menjawab soal yang sama hingga jumlah soal yang diatur host habis. Batas maksimal jumlah soal menyesuaikan materi hari yang dipilih. Tidak ada eliminasi atau sistem hati pada mode ini.
 - Jawaban benar memperoleh hingga 100 poin per soal. Poin berkurang secara proporsional terhadap waktu yang dipakai; jawaban salah atau timeout mendapat 0 poin. Penghitungan berdasarkan waktu penerimaan di server, sehingga latensi jaringan dapat memengaruhi poin.
 - Skor diperbarui setiap soal berakhir. Setelah sesi selesai, leaderboard room menampilkan semua pemain dan menandai tiga peringkat teratas. Skor yang sama berbagi peringkat.
-- Meninggalkan pertandingan tidak menghentikan waktu; soal yang terlewat dihitung salah. Jika semua pemain terputus selama lima menit, room ditutup ketika diperiksa kembali.
+- Pemain yang sengaja meninggalkan pertandingan kalah. Pemain yang terputus punya 30 detik untuk menyambung kembali; jika hanya satu pemain tersisa, ia langsung menang. Jika seluruh pemain kehilangan koneksi tepat bersamaan, pertandingan berakhir tanpa pemenang.
 - **Status uji:** alur dan aturan telah diuji dengan simulasi; kestabilan dengan 40 pengguna nyata secara bersamaan belum teruji. Hasil mode ramai-ramai **belum masuk leaderboard atau riwayat PvP 1 vs 1**.
 
 ### Akun, leaderboard, dan badge
@@ -65,13 +66,19 @@ HTML, CSS, dan JavaScript; autentikasi dan fitur online menggunakan Supabase; ho
 
 ## Update log
 
-### Pembaruan terbaru — duel kura-kura 1 vs 1
+### Pembaruan terbaru — poin 1 vs 1 dan aturan keluar
+
+- Menyamakan sistem poin dan animasi kura-kura 1 vs 1 dengan mode ramai-ramai; jumlah soal terbatas dan skor akhir menentukan pemenang.
+- Pemain yang sengaja keluar kalah, sedangkan koneksi terputus mendapat waktu 30 detik untuk kembali. Jika tersisa satu pemain, pertandingan berakhir dan ia menang.
+- Room versi baru terpisah dari room lama: selesaikan pertandingan lama dan perbarui halaman semua pemain sebelum memulai room baru. Simulasi database dan tampilan sudah diuji; uji beberapa pemain nyata sebelum kelas penuh.
+
+### Sebelumnya — duel kura-kura 1 vs 1
 
 - Menambahkan tampilan dua kura-kura untuk duel 1 vs 1, dengan gerakan mengikuti jumlah jawaban benar yang sudah selesai dinilai dan indikator tiga hati.
 - Menambahkan pesan penyemangat serta tampilan akhir untuk menang, kalah, atau seri, tanpa mengubah aturan atau penilaian 1 vs 1.
 - Tampilan baru perlu diuji bersama pemain sungguhan sebelum dipakai dalam kelas.
 
-### Pembaruan terbaru — balapan kura-kura mode ramai-ramai
+### Sebelumnya — balapan kura-kura mode ramai-ramai
 
 - Mengganti mobil dengan kura-kura lucu tampak samping: tiap pemain punya satu kura-kura yang melangkah perlahan setiap jawaban benar, sejauh poin yang didapat. Kura-kura menggerakkan kaki, menoleh, berkedip, dan melompat kecil senang saat maju; pemimpin memakai mahkota.
 - Kamera berpusat pada kura-kura pemain sendiri (penonton mengikuti pemimpin), jadi meski tertinggal kura-kuranya tetap terlihat dan bisa disemangati — ada balon kata penyemangat dan hati saat maju. Kura-kura yang menyalip berkomentar "Duluan ya~".

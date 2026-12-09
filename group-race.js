@@ -41,7 +41,7 @@ function raceDeco(world){
 }
 function raceUpdate(d){
   let view=document.querySelector('#turtleView'),world=document.querySelector('#turtleWorld');if(!view||!world)return;
-  let players=d.members.filter(m=>m.role==='player'),n=players.length,total=d.total||1;
+  let players=d.members.filter(m=>m.role==='player'&&!m.forfeited),n=players.length,total=d.total||1;
   if(!n)return;
   let leader=Math.max(0,...players.map(p=>p.score||0));
   let me=players.find(p=>p.me);
@@ -185,7 +185,7 @@ function raceUpdate(d){
 }
 function depthVal(t){return t.classList.contains('depth0')?0:t.classList.contains('depth1')?1:2}
 function racePodium(d){
-  let pl=d.members.filter(m=>m.role==='player');
+  let pl=d.members.filter(m=>m.role==='player'&&!m.forfeited);
   let cols=[2,1,3].map(r=>({r,ms:pl.filter(m=>m.rank===r)})).filter(c=>c.ms.length);
   return `<div class="podium">${cols.map(c=>`<div class="pod pod-${c.r}"><div class="pod-names">${c.ms.slice(0,4).map(m=>`<span class="${m.me?'me':''}">🐢 ${escapeText(m.name)}${m.me?' (kamu)':''}</span>`).join('')}${c.ms.length>4?`<span>+${c.ms.length-4} lainnya</span>`:''}</div><b>${c.ms[0].score}<small> poin</small></b><div class="pod-block"><span>${raceMedal[c.r]}</span>#${c.r}</div></div>`).join('')}</div>`;
 }
