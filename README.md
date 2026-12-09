@@ -19,6 +19,14 @@ Selain memilih hari, latihan pribadi menyediakan tiga kategori gabungan dari sel
 - Pilih timer untuk seluruh sesi, timer per soal, atau tanpa batas waktu. Jawaban yang terlambat dan soal yang kehabisan waktu dihitung salah.
 - Setelah sesi selesai, lihat jumlah benar, akurasi, jumlah timeout, rincian per hari, dan kata yang perlu diulang. Mastery per hari mengikuti jawaban terakhir untuk setiap kata.
 
+### Kosakata Indonesia → Jepang (preview terbatas)
+
+Mode pilihan ganda terpisah: pertanyaan dalam bahasa Indonesia, empat pilihan Jepang, beberapa hari, jumlah soal dan timer per soal. Kata kerja menggunakan bentuk kamus. Statistik dan mastery tersimpan terpisah dari kanji; jika masuk akun, progres disinkronkan. Sesi kosakata tidak dihitung dalam leaderboard kanji.
+
+**Cakupan:** 1.690 butir dari 27 PDF (Day 1–16, 18, 20–29) tersedia. Day 17 dan 19 belum diterima. Terjemahan dipilih untuk latihan dan mungkin bergantung pada konteks. Materi mengikuti PDF dan beberapa istilah mungkin berada di luar N5/N4; mastery hanya mencakup hari yang tersedia.
+
+Sebagian pemeriksaan kosakata dan pengelompokan menggunakan data komunitas [OpenJLPT](https://github.com/evanclan/OpenJLPT), berlisensi [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); data diturunkan dari JMdict dan daftar Jonathan Waller. Tingkat N5/N4 merupakan perkiraan komunitas, bukan daftar resmi JLPT.
+
 ### Pustaka kanji
 
 Cari kanji, kosakata, atau arti, filter berdasarkan hari, dan jelajahi berdasarkan bushu atau bentuk yang mirip. Buka karakter untuk melihat contoh kosakatanya.
