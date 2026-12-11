@@ -17,17 +17,23 @@ function setTheme(dark){document.documentElement.dataset.theme=dark?'dark':'ligh
 let initialTheme='light';try{initialTheme=localStorage.getItem('kanji_theme')||'light'}catch(e){}setTheme(initialTheme==='dark');themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark');
 (document.querySelector('#quickStart')||{set onclick(v){}}).onclick=()=>{const count=selectedPool().length;if(!count){alert('Pilih setidaknya satu hari atau kategori terlebih dahulu.');return}const start=document.querySelector('#start');if(!start||start.disabled)return;let limit=$('#limit');if(!limit)return;limit.value=Math.min(5,count);start.click()};
 
-const motionButton=document.querySelector('#motionToggle');
-function setMotion(reduce){document.documentElement.classList.toggle('reduce-motion',reduce);motionButton.setAttribute('aria-pressed',String(reduce));motionButton.setAttribute('aria-label',reduce?'Aktifkan animasi':'Kurangi animasi');motionButton.innerHTML=reduce?'✧ <span>Gerak mati</span>':'✧ <span>Animasi</span>';try{localStorage.setItem('kanji_reduce_motion',String(reduce))}catch(e){}}
-let motion=false;try{motion=localStorage.getItem('kanji_reduce_motion')==='true'}catch(e){}setMotion(motion);motionButton.onclick=()=>setMotion(!document.documentElement.classList.contains('reduce-motion'));
+// Satu tombol "Ringan" mengatur animasi sekaligus mode hemat.
+const motionButton=document.querySelector('#animToggle');
+const motionQuery=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};
+function lightState(){try{return localStorage.getItem('kanji_light')==='1'}catch(e){return false}}
+function applyLight(on,persist=true){
+  let active=on||motionQuery.matches;
+  document.documentElement.classList.toggle('reduce-motion',on);
+  document.body.classList.toggle('no-anim',active);
+  if(motionButton){motionButton.setAttribute('aria-pressed',String(active));motionButton.classList.toggle('active',active);motionButton.setAttribute('aria-label',active?'Mode ringan aktif: animasi dan kura-kura dimatikan. Klik untuk menyalakan kembali.':'Aktifkan mode ringan: matikan animasi dan kura-kura.');motionButton.innerHTML=active?'⚡ <span>Ringan aktif</span>':'⚡ <span>Mode ringan</span>'}
+  if(persist){try{localStorage.setItem('kanji_light',on?'1':'0');localStorage.setItem('kanji_reduce_motion',String(on));localStorage.setItem('kanji_no_anim',active?'1':'0')}catch(e){}}
+  let view=document.querySelector('#turtleView');if(view)view.style.display=active?'none':'';
+}
+applyLight(lightState());
+if(motionButton)motionButton.onclick=()=>applyLight(!lightState());
+if(motionQuery.addEventListener)motionQuery.addEventListener('change',()=>applyLight(lightState(),false));
 
 document.querySelector('#heroStart').onclick=()=>{let target=document.querySelector('.days-card');target.scrollIntoView({behavior:document.documentElement.classList.contains('reduce-motion')?'auto':'smooth',block:'start'});target.querySelector('button[data-day]:not(:disabled)')?.focus({preventScroll:true})};
 document.querySelector('#mobileHome').onclick=()=>document.querySelector('#navHome').click();
 
-// Toggle mode ringan: mematikan seluruh animasi dan kura-kura.
-(function(){
-  let saved=localStorage.getItem('kanji_no_anim')==='1';
-  let apply=on=>{document.body.classList.toggle('no-anim',on);let b=document.getElementById('animToggle');if(b){b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('active',on)}try{localStorage.setItem('kanji_no_anim',on?'1':'0')}catch(e){}};
-  apply(saved);
-  document.addEventListener('click',e=>{let b=e.target.closest('#animToggle');if(!b)return;let on=localStorage.getItem('kanji_no_anim')!=='1';apply(on);let view=document.querySelector('#turtleView');if(view)view.style.display=(on?'none':'');});
-})();
+

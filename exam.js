@@ -3,6 +3,12 @@ let examRoom=null,examState=null,examTimer=null,examActive=false,examLastRound=-
 let examPerf={materi:new Set(),hari:new Set(),benar:0,salah:0,kosong:0};
 
 function examKey(){return 'kanji_exam_room'}
+function examQuestion(d){
+  if(!d)return null;
+  if(d.kanji||d.reading)return {kanji:d.kanji,reading:d.reading,meaning:d.meaning,day:d.day};
+  return null;
+}
+(function examAutoResume(){try{let saved=localStorage.getItem(examKey());if(!saved)return;window.addEventListener('load',()=>{setTimeout(()=>{if(!document.querySelector('#cloudStatus')||/Mode lokal/.test(document.querySelector('#cloudStatus').textContent))return;examOpenRoom(saved)},1200)})}catch(e){}})();
 function examSetActive(on){examActive=on;window.pvpActive=on;document.querySelector('#accountOpen').disabled=on}
 function examStop(){clearInterval(examTimer);examTimer=null;examSetActive(false)}
 function examScreen(){document.body.classList.add('exam-mode');show('exam');activateNav('study')}
@@ -202,12 +208,15 @@ function examPlaying(d){
       <div class="exam-live" id="exLive"></div>
       <div class="exam-mini" id="exMini"></div>
       <p id="examError" class="pvp-error" role="status"></p></div>`;
-    document.querySelector('#exKanji').textContent=d.kanji||'…';
+    let q=examQuestion(d);window.examCurrent=q;
+    window.examPrestart=(d.remaining||0)>(d.seconds||0);
+    document.querySelector('#exKanji').textContent=(d.kanji||(q&&q.kanji))||'…';
     document.querySelector('#exForm').onsubmit=e=>{e.preventDefault();examSubmit()};
     let input=document.querySelector('#exInput');
-    input.addEventListener('input',()=>{let typed=input.value.trim();if(!typed||examAnswered)return;let item=DATA.find(x=>x.kanji===d.kanji);if(!item)return;let valid=item.reading.split(/[、,／/]/).map(normalize);if(valid.includes(normalize(typed)))examSubmit()});
+    input.addEventListener('input',()=>{let typed=input.value.trim();if(!typed||examAnswered)return;let cur=examQuestion(d)||{},char=d.kanji||cur.kanji;let item=char?DATA.find(x=>x.kanji===char):null;if(!item&&cur.reading)item={reading:cur.reading};if(!item)return;let valid=item.reading.split(/[、,／/]/).map(normalize);if(valid.includes(normalize(typed))||answerMatches(typed,item.reading))examSubmit()});
     document.querySelector('#exSkip').onclick=()=>{if(!examAnswered){let i=document.querySelector('#exInput');i.value='zz-lewati';examSubmit()}};
-    input.focus({preventScroll:true});
+    if(window.examPrestart){input.disabled=true;input.placeholder='Bersiap… soal segera dimulai'}
+    else input.focus({preventScroll:true});
     if(window.fitExamKanji)fitExamKanji();
   }
   document.querySelector('#exTimer').textContent=d.remaining+'s';
@@ -218,13 +227,26 @@ function examPlaying(d){
   let mini=document.querySelector('#exMini');mini.innerHTML=`<span>Peserta ${d.players.filter(p=>!p.forfeited).length}</span><span>Sisa waktu total ${examFmt(Math.max(0,(d.remaining||0)+(d.total-d.round-1)*(d.seconds||0)))}</span>`;
   let input=document.querySelector('#exInput');
   if(input&&d.closed){input.disabled=true}
+  let prestart=(d.remaining||0)>(d.seconds||0);
+  if(input&&!examAnswered){
+    if(prestart&&!input.disabled){input.disabled=true;input.placeholder='Bersiap… soal segera dimulai'}
+    else if(!prestart&&input.disabled&&!d.closed){input.disabled=false;input.placeholder='Ketik cara baca (hiragana/romaji)';input.focus({preventScroll:true})}
+  }
+  if(prestart){let t=document.querySelector('#exTimer');if(t)t.textContent='mulai '+Math.max(0,(d.remaining||0)-(d.seconds||0))+'s'}
 }
 async function examSubmit(){
   if(examAnswered||!examRoom)return;examAnswered=true;
   let input=document.querySelector('#exInput');let answer=input?input.value.trim():'';
   if(input)input.readOnly=true;
   try{
-    let {data,error}=await client.rpc('kanji_race_submit',{p_room:examRoom,p_round:examState.round,p_answer:normalize(answer)});
+    let cur=window.examCurrent||{};
+    let kana=normalize(answer);
+    let looksRomaji=/^[a-z'\- ]+$/.test(String(answer).trim().toLowerCase());
+    let curValid=cur.reading?cur.reading.split(/[、,／/]/).map(normalize):[];
+    let asRomaji=!!cur.reading&&answerMatches(answer,cur.reading);
+    let send=kana;
+    if(looksRomaji||(asRomaji&&!curValid.includes(kana)))send=cur.reading.split(/[、,／/]/)[0];
+    let {data,error}=await client.rpc('kanji_race_submit',{p_room:examRoom,p_round:examState.round,p_answer:send});
     if(error)throw error;
     let fb=document.querySelector('#exFeedback');
     if(fb){fb.className='exam-feedback '+(data.correct?'ok':'miss');fb.textContent=(data.correct?'Benar. ':'Belum tepat. ')+'Jawaban: '+data.reading+' · '+data.meaning}

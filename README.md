@@ -152,3 +152,10 @@ Seluruh anggota yang disetujui dapat melihat username dan progres kanji/kosakata
 - Jawaban benar dideteksi otomatis (±180 ms setelah berhenti mengetik) dan soal lanjut sendiri setelah ±0,9 detik.
 - Tombol **Soal berikutnya/Lihat hasil** selalu tampil setelah jawaban dibuka, termasuk saat menjawab salah. Gunakan **Lewati soal** untuk membuka jawaban.
 - Di duel 1v1 dan room grup, jawaban benar dikirim otomatis dan tombol **Lewati soal** tersedia.
+
+## Pembaruan 2026-12 (lanjutan)
+
+- **Satu tombol mode ringan.** Tombol animasi & tema terang digabung jadi `⚡ Mode ringan` di header. Saat aktif, tombol berubah warna (hijau tua penuh) dan label menjadi `⚡ Ringan aktif`, kura-kura disembunyikan, dan animasi dimatikan. Pilihan tersimpan di `localStorage['kanji_light']`.
+- **Jawaban romaji selalu diterima.** Ketikan seperti `kinyoubi`, `honya`, `genin`, `jiuyokka` dicocokkan lewat `answerMatches()` dan dikirim ke server sebagai kana resmi (`answerForSubmit()`), jadi mode solo, grup, PvP, dan ujian tidak lagi menolak jawaban yang benar.
+- **Mode ujian grup diperbaiki.** Server kini mengirim kanji/arti tiap soal, memperbarui `last_seen` peserta, serta menahan input selama hitungan awal 8 detik.
+- **Panel admin reset papan peringkat.** Muncul di halaman Peringkat hanya untuk akun di tabel `kanji_pvp.admins`; reset memotong peringkat hari ini (seperti reset 00.00 WIB) sekaligus menonaktifkan semua ruang tanding/ujian/duel yang masih terbuka.
