@@ -128,6 +128,25 @@ Masuk akun lalu buka **Grup belajar**. Pengguna dapat membuat grup privat (kode)
 
 Seluruh anggota yang disetujui dapat melihat username dan progres kanji/kosakata anggota lain, termasuk riwayat latihan serta mastery per hari yang sudah tersinkron. Email tidak ditampilkan. Atur username melalui profil Leaderboard; visibilitas grup terpisah dari pilihan tampil di leaderboard. Data offline atau yang belum tersinkron belum terlihat. Penghapusan atau keluar grup tidak menghapus statistik pribadi. Akses divalidasi pada RPC Supabase dan tabel grup tidak dibuka langsung ke browser.
 
+
+### Mode ujian grup (2026-12)
+
+- **Khusus grup.** Dibuat oleh pemilik room (guru/admin). Peserta masuk memakai kode ujian sebelum ujian dimulai; peserta yang terlambat tidak bisa bergabung.
+- **Jadwal.** Ujian dimulai otomatis sesuai jadwal (mode *otomatis*) atau saat guru menekan **Mulai sekarang** (mode *manual*).
+- **Nilai 0–100 otomatis.** Nilai = jawaban benar ÷ jumlah soal × 100, dibulatkan ke bilangan bulat.
+- **Tanpa animasi.** Layar ujian memakai kunci besar, tanpa kura-kura atau animasi.
+- **Informasi sesi.** Setelah selesai ditampilkan jam mulai, jam selesai, waktu ditempuh, jumlah soal, waktu per soal, rata-rata kelas, dan daftar nilai.
+- **Ekspor Excel.** Guru dapat mengunduh nilai `.xlsx` (atau CSV bila pustaka Excel gagal dimuat). Nilai tersimpan juga di perangkat untuk diunduh ulang.
+- **Backend.** Schema privat `grp_exam.exams` + RPC `kanji_exam_create`, `kanji_exam_join`, `kanji_exam_start`, `kanji_exam_seed`, `kanji_exam_action`, `kanji_exam_state`, `kanji_exam_list` (hanya `authenticated`).
+
+### Ringan & responsif (2026-12)
+
+- **Pemuatan bertahap.** Modul PvP, tanding grup, leaderboard, grup belajar, kosakata, dan ujian dimuat saat pertama dibuka; data kosakata 1.690 kata dan pustaka Excel juga dimuat sesuai kebutuhan.
+- **Mode Ringan.** Tombol ⚡ di header mematikan semua animasi dan kura-kura, termasuk di mode tanding grup. Preferensi sistem *reduce motion* juga mematikan animasi.
+- **Nama mode.** "Ramai-ramai" sekarang bernama **Tanding grup**.
+- **Ringkasan sesi.** Hasil latihan kanji menampilkan jam mulai, jam selesai, waktu ditempuh, jumlah soal, dan pengaturan waktu/materi. Hasil tanding grup menampilkan jam selesai dan waktu ditempuh.
+- **Responsif.** Diuji pada 360, 390, 768, 1024, 1280, dan 1440 px; tabel peringkat sekarang menyusut (kolom sesi/soal/skor disembunyikan di layar kecil) sehingga tombol tidak keluar layar.
+
 ## Interaksi kuis kanji
 
 - Jawaban benar dideteksi otomatis (±180 ms setelah berhenti mengetik) dan soal lanjut sendiri setelah ±0,9 detik.

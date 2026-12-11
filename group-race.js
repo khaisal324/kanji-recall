@@ -1,4 +1,4 @@
-// Lapisan visual mode ramai-ramai: balapan kura-kura lucu dengan kamera mengikuti pemain.
+// Lapisan visual mode tanding grup: balapan kura-kura lucu dengan kamera mengikuti pemain.
 let raceTurtles=new Map(),raceDots=new Map(),raceMemo={rank:null,leader:null,scores:{}},raceCam={x:0,follow:true},raceGeo={built:false,warmed:false,viewW:0,worldW:2600,scale:1,pad:34,maxPts:100};
 const raceMedal=['','🥇','🥈','🥉'];
 const raceCheers=['Ayo ayo! 🐢','Semangat aku!','Pelan-pelan asal sampai~','Maju terus!','Salad di depan mata 🥬','Wuuush… versi kura-kura','Aku pasti bisa!','Dikit lagi nyampe!','Kura-kura gesit!'];

@@ -6,7 +6,7 @@ const dialog=document.querySelector('#accountDialog'),message=document.querySele
 const byId=id=>document.getElementById(id);
 function msg(text,err=false){message.textContent=text;message.classList.toggle('error',err)}
 function cloudStatus(text){statusText.textContent=text}
-function setBusy(b){syncing=b;document.querySelector('#start').disabled=b||!selectedPool().length;byId('syncNow').disabled=b;byId('logout').disabled=b}
+function setBusy(b){syncing=b;let startBtn=document.querySelector('#start');if(startBtn)startBtn.disabled=b||!selectedPool().length;byId('syncNow').disabled=b;byId('logout').disabled=b}
 function pendingKey(){return 'kanji_pending_'+window.cloudUser.id}
 function pendingRead(){try{return JSON.parse(localStorage.getItem(pendingKey())||'[]')}catch(e){return []}}
 function pendingWrite(rows){localStorage.setItem(pendingKey(),JSON.stringify(rows))}
@@ -21,7 +21,7 @@ async function cloudSync(){if(!window.cloudUser||syncing)return false;setBusy(tr
  let pending=pendingRead();await insertRows(pending);pendingWrite([]);
  let all=[],from=0;while(true){let {data,error}=await client.from('kanji_quiz_events').select('id,created_at,payload').eq('user_id',window.cloudUser.id).order('created_at',{ascending:true}).range(from,from+999);if(error)throw error;all.push(...data);if(data.length<1000)break;from+=data.length}
  applyRows(all);cloudReady=true;cloudStatus('Tersimpan di cloud');msg('Sinkronisasi berhasil.');window.dispatchEvent(new Event('kanji:board-refresh'));return true
- }catch(e){console.error(e);cloudStatus('Sinkronisasi gagal');msg('Sinkronisasi gagal: '+(e.message||'periksa koneksi dan tabel Supabase')+'. Data lokal tetap disimpan. Tekan Sinkronkan sekarang untuk mencoba lagi.',true);return false}finally{setBusy(false);if(!cloudReady)document.querySelector('#start').disabled=true}}
+ }catch(e){console.error(e);cloudStatus('Sinkronisasi gagal');msg('Sinkronisasi gagal: '+(e.message||'periksa koneksi dan tabel Supabase')+'. Data lokal tetap disimpan. Tekan Sinkronkan sekarang untuk mencoba lagi.',true);return false}finally{setBusy(false);if(!cloudReady){let sb=document.querySelector('#start');if(sb)sb.disabled=true}}}
 async function cloudRecord(payload){let r=row(newId(),payload);try{let pending=pendingRead();pending.push(r);pendingWrite(pending)}catch(e){msg('Penyimpanan lokal gagal. Sesi belum tersimpan.',true);return false}Object.assign(stats.latest,payload.changes);stats.history.push(payload.history);renderStats();return await cloudSync()}
 async function cloudReset(){if(syncing)return;setBusy(true);try{let {error}=await client.from('kanji_quiz_events').delete().eq('user_id',window.cloudUser.id);if(error)throw error;pendingWrite([]);stats=emptyStats();renderStats();cloudStatus('Tersimpan di cloud');msg('Statistik akun berhasil direset.')}catch(e){alert('Reset gagal: '+e.message)}finally{setBusy(false)}}
 byId('accountOpen').onclick=()=>{msg('');dialog.showModal()};byId('accountClose').onclick=()=>dialog.close();
