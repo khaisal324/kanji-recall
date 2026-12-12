@@ -159,3 +159,26 @@ Seluruh anggota yang disetujui dapat melihat username dan progres kanji/kosakata
 - **Jawaban romaji selalu diterima.** Ketikan seperti `kinyoubi`, `honya`, `genin`, `jiuyokka` dicocokkan lewat `answerMatches()` dan dikirim ke server sebagai kana resmi (`answerForSubmit()`), jadi mode solo, grup, PvP, dan ujian tidak lagi menolak jawaban yang benar.
 - **Mode ujian grup diperbaiki.** Server kini mengirim kanji/arti tiap soal, memperbarui `last_seen` peserta, serta menahan input selama hitungan awal 8 detik.
 - **Panel admin reset papan peringkat.** Muncul di halaman Peringkat hanya untuk akun di tabel `kanji_pvp.admins`; reset memotong peringkat hari ini (seperti reset 00.00 WIB) sekaligus menonaktifkan semua ruang tanding/ujian/duel yang masih terbuka.
+
+## Mode Belajar — pemanasan sebelum kuis (2026-12)
+
+Tujuan: user tidak langsung "diuji" setelah memilih materi, sehingga tidak cepat lelah atau putus asa.
+
+- **Toggle Kuis / Belajar** di kartu "Atur sesi". Default **Kuis** (perilaku lama tidak berubah). Pilihan disimpan di `localStorage['kanji_session_mode']`.
+- **Mode Belajar** (`learn.js`, dimuat malas): kartu kanji besar + 4 pilihan cara baca (kana), sekali sentuh langsung dinilai, tanpa timer dan tanpa nilai. Pengecoh diambil dari data dengan panjang bacaan mirip supaya tidak asal tebak.
+- Urutan kartu memakai skor kesulitan: kata yang belum dikenali → sering salah → sudah dikenal, sehingga tiap sesi terasa pas.
+- Selesai sesi: "Sudah kenal N kanji", daftar kata yang tadi keliru, tombol **Lanjut kuis**, **Ulangi kartu**, dan **Kembali ke pengaturan**.
+- Progres belajar **tidak** masuk leaderboard/statistik sesi (sesuai keputusan). Penanda "pernah dikenali" hanya disimpan lokal (`kanji_learn_seen`), dan `stats.latest` hanya diubah lewat kuis seperti biasa.
+- **Banner promosi** `#learnPromo` di beranda: "Mulai belajar ringan" langsung membuka kartu, tombol "Sembunyikan" menyimpan preferensi (`kanji_learn_promo`), dan banner hilang sendiri setelah beberapa kunjungan.
+- Durasi sesi mengikuti kecepatan user menekan kartu — tidak ada batas jumlah kartu tetap.
+
+## Telemetri, survey & dasbor insight (2026-12)
+
+Tujuan: pengambilan keputusan berbasis data — fitur mana yang dipakai, berapa lama orang bertahan, dan tombol mana yang tak pernah disentuh.
+
+- **Klien:** `analytics.js` (dimuat terakhir). Mencatat `app_open`, `screen`, `button` (hanya id tombol), `quiz_start`/`quiz_end`, `learn_start`/`learn_finish`, `pvp_open`, `session_end` (durasi aktif & total).
+- **Privasi:** tanpa email, tanpa isi jawaban, tanpa teks ketikan. ID perangkat anonim di `localStorage['kanji_device_id']`. Pengaturan **opt-out** ada di menu Akun; bila dimatikan, tidak ada data dikirim (diverifikasi: 0 request).
+- **Pengiriman:** batch tiap ~20 detik / 12 event, dan `sendBeacon` saat tab ditutup supaya tidak hilang.
+- **Skema:** `analytics.events`, `analytics.feedback`, `analytics.survey_state` (RLS aktif, hanya RPC `security definer` yang menulis). RPC: `kanji_track`, `kanji_feedback_submit`, `kanji_survey_touch`, `kanji_survey_due`, `kanji_analytics_overview`.
+- **Survey/rating:** kartu 1–5 bintang + chip alasan + komentar opsional. Muncul otomatis setelah ≥3 sesi, lalu maksimal sekali per 14 hari bila sudah diisi; juga bisa dibuka manual ("Beri rating aplikasi" di menu Akun).
+- **Dasbor:** halaman Peringkat → panel *Insight* (khusus admin): DAU/WAU, durasi aktif rata-rata, sesi selesai, grafik pengguna harian, funnel kuis/belajar, retensi D1/D7, rating rata-rata, dan tombol paling sering dipencet.
