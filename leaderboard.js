@@ -30,6 +30,7 @@ async function loadInsights(token){
             <li><span>Kuis selesai</span><b>${Number(f.finish)||0}</b></li>
             <li><span>Belajar dimulai</span><b>${Number(f.learn)||0}</b></li>
             <li><span>Belajar selesai</span><b>${Number(f.learn_finish)||0}</b></li>
+            <li><span>PvP dibuka (bukan pertandingan dimulai)</span><b>${Number(f.pvp)||0}</b></li>
           </ul></div>
         <div><div class="eyebrow muted">RETENSI</div>
           <ul class="insight-list"><li><span>Kembali hari ke-1</span><b>${ret.d1||0}%</b></li><li><span>Kembali hari ke-7</span><b>${ret.d7||0}%</b></li></ul>

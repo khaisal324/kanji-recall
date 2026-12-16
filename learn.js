@@ -263,9 +263,9 @@
     if(promo)promo.onclick=()=>{learnSetMode('learn');learnStart()};
     // Kartu promosi tidak ikut menutup dirinya saat diklik.
     let promoCard=document.querySelector('#learnPromo');
-    if(promoCard)promoCard.addEventListener('click',ev=>{if(ev.target.closest('#learnPromoHide'))ev.stopPropagation()},true);
-    let hide=document.querySelector('#learnPromoHide');
-    if(hide)hide.onclick=()=>{let p=document.querySelector('#learnPromo');if(p)p.hidden=true;try{localStorage.setItem('kanji_learn_promo','0')}catch(e){}};
+    if(promoCard)promoCard.addEventListener('click',ev=>{if(ev.target.closest('#learnPromoX,#learnPromoHide'))ev.stopPropagation()},true);
+    let hide=document.querySelector('#learnPromoX')||document.querySelector('#learnPromoHide');
+    if(hide)hide.onclick=()=>{let p=document.querySelector('#learnPromo');if(p)p.hidden=true;try{localStorage.setItem('kanji_learn_promo','0')}catch(e){}if(window.KanjiTrack)KanjiTrack('banner_close',{banner:'learn_promo'})};
     try{if(localStorage.getItem('kanji_learn_promo')==='0'){let p=document.querySelector('#learnPromo');if(p)p.hidden=true}}catch(e){}
     let saved='quiz';try{saved=localStorage.getItem('kanji_session_mode')||'quiz'}catch(e){}
     learnSetMode(saved==='learn'?'learn':'quiz');

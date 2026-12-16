@@ -22,7 +22,7 @@
   let queue=[],flushTimer=null,baseProps=null,sending=false;
   function screenName(){
     let vis=null;
-    ['setup','quiz','results','library','vocab','pvp','leaderboard','studyGroup','exam','learn'].forEach(x=>{
+    ['setup','quiz','results','library','vocab','pvp','leaderboard','studyGroup','exam','learn','listening'].forEach(x=>{
       let n=document.getElementById(x);if(n&&!n.classList.contains('hidden'))vis=x;
     });
     return vis||'setup';
@@ -99,6 +99,20 @@
     track('button',{btn:btnId(el),screen:screenName()});
   },true);
 
+  // ---- banner dilihat (untuk hitung rasio tutup vs lihat) ----
+  const seenBanners=new Set();
+  function watchBanners(){
+    document.querySelectorAll('[id="learnPromo"],.garden-card').forEach(el=>{
+      if(!el)return;
+      const name=el.id==='learnPromo'?'learn_promo':'garden';
+      if(seenBanners.has(name))return;
+      const shown=el.offsetParent!==null&&!el.hidden&&!el.classList.contains('is-closed');
+      if(shown){seenBanners.add(name);track('banner_view',{banner:name})}
+    });
+  }
+  setInterval(watchBanners,3000);
+  setTimeout(watchBanners,2500);
+
   // ---- navigasi layar ----
   let lastScreen=null;
   function watchScreen(){
@@ -123,12 +137,13 @@
     let st=surveyState();
     if(st.done&&Date.now()-st.done<14*24*3600*1000)return;
     if(sessionCount()<3)return;
-    if(Date.now()-(st.lastShow||0)<3*24*3600*1000)return;
-    // tanya server apakah sudah pernah mengisi (lintas perangkat untuk akun yang sama)
+    if(Date.now()-(st.lastShow||0)<14*24*3600*1000)return;
+    // Periksa waktu terakhir tampil/terkirim untuk ID perangkat ini.
     try{
       let r=await fetch(SB_URL+'/rest/v1/rpc/kanji_survey_due',{method:'POST',headers:{'content-type':'application/json',apikey:SB_ANON,authorization:'Bearer '+token()},body:JSON.stringify({p_device:device})});
       let due=await r.json();if(due===false)return;
     }catch(e){}
+    if(optedOut())return; // Pengguna mungkin menonaktifkan analytics selama permintaan berlangsung.
     st.lastShow=Date.now();saveSurvey(st);
     renderSurvey();
     try{fetch(SB_URL+'/rest/v1/rpc/kanji_survey_touch',{method:'POST',headers:{'content-type':'application/json',apikey:SB_ANON,authorization:'Bearer '+token()},body:JSON.stringify({p_device:device,p_kind:'shown'})})}catch(e){}
@@ -182,18 +197,21 @@
     let cb=box.querySelector('input');if(cb)cb.checked=!optedOut();
   }
   function mountPref(){
-    let host=document.getElementById('signedIn');
-    if(!host||document.getElementById('analyticsPref'))return;
-    let box=document.createElement('div');
-    box.id='analyticsPref';box.className='analytics-pref';
-    box.innerHTML=`<label><input type="checkbox" ${optedOut()?'':'checked'}> <span>Bantu kami dengan data penggunaan anonim</span></label><small>Hanya nama fitur, durasi, dan tombol yang diklik. Tanpa email, tanpa isi jawaban.</small>`;
-    box.querySelector('input').onchange=e=>setOptOut(!e.target.checked);
-    host.appendChild(box);
-    // rating manual selalu tersedia
+    const host=document.getElementById('accountDialog');
+    const signedIn=document.getElementById('signedIn');
+    if(!host||!signedIn)return;
+    if(!document.getElementById('analyticsPref')){
+      const box=document.createElement('div');
+      box.id='analyticsPref';box.className='analytics-pref';
+      box.innerHTML=`<label><input type="checkbox" ${optedOut()?'':'checked'}> <span>Bantu kami dengan data penggunaan anonim</span></label><small>Hanya nama fitur, durasi, dan tombol yang diklik. Tanpa email, tanpa isi jawaban.</small>`;
+      box.querySelector('input').onchange=e=>setOptOut(!e.target.checked);
+      host.insertBefore(box,signedIn);
+    }
+    // Rating manual tetap tersedia bagi pengguna yang sudah masuk.
     if(!document.getElementById('openSurvey')){
       let b=document.createElement('button');b.id='openSurvey';b.type='button';b.className='secondary full';b.textContent='Beri rating aplikasi';
       b.onclick=()=>{let c=document.querySelector('#accountDialog');if(c&&c.close)c.close();renderSurvey()};
-      host.appendChild(b);
+      signedIn.appendChild(b);
     }
   }
 

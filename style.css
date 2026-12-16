@@ -675,3 +675,74 @@ html[data-theme="dark"] .survey-comment{background:#2a3a2c;border-color:#3c5140;
   .insight-cols{grid-template-columns:1fr}
   .survey-card{bottom:10px}
 }
+
+/* ---------- 2026-12: keseragaman tombol header + banner ---------- */
+/* Header: semua kontrol satu tinggi, ikon tidak menyusut, teks Gelap kembali tampil. */
+.header-right{gap:6px !important;flex-wrap:nowrap}
+.theme-toggle,#animToggle,.account-button{height:34px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 11px !important;font-size:10px !important;line-height:1;white-space:nowrap;border-radius:9px}
+.theme-toggle{min-width:34px}
+.theme-toggle span,#animToggle span{display:inline !important;font-size:10px}
+.header-right .status-dot{width:6px;height:6px;flex:0 0 6px;margin:0 1px 0 4px}
+@media(max-width:900px){
+  /* "Mode lokal" jadi titik status saja agar tidak berdesakan */
+  #cloudStatus{display:none !important}
+  .header-right .status-dot{display:inline-block !important}
+}
+@media(max-width:650px){
+  .theme-toggle,#animToggle,.account-button{height:32px;font-size:9.5px !important;padding:0 9px !important}
+  .theme-toggle,#animToggle{min-width:32px}
+}
+@media(max-width:380px){
+  #animToggle span{display:none !important}
+  #animToggle{min-width:32px;padding:0 8px !important}
+}
+
+/* Tombol X di pojok kartu (dipakai banner belajar & taman). */
+.card-close{position:absolute;top:8px;right:8px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(120,140,110,.22);background:rgba(255,255,255,.72);color:#7c8c72;border-radius:50%;font-size:16px;line-height:1;cursor:pointer;z-index:3;padding:0}
+.card-close::before{content:"";position:absolute;inset:-8px;border-radius:50%} /* area sentuh 44px */
+.card-close:hover{background:#fff;color:#3f5a3f;border-color:#bcd3b4}
+html[data-theme="dark"] .card-close{background:rgba(40,57,43,.85);color:#c3d4bb;border-color:#49604b}
+html[data-theme="dark"] .card-close:hover{background:#31462f;color:#eaf3e6}
+
+/* Banner belajar: art renggang kiri + copy mengisi; kedua tombol sejajar; X pojok. */
+.learn-promo{position:relative;align-items:stretch;gap:0}
+.learn-promo-art{flex:0 0 78px;display:flex;align-items:center;margin-right:14px}
+.learn-promo-copy{display:flex;flex-direction:column;justify-content:center}
+.learn-promo-actions{gap:12px;margin-top:10px;min-height:36px;align-items:center}
+.learn-promo-actions .primary{padding:8px 15px;font-size:12px;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.learn-promo-actions .text-btn{font-size:11px;line-height:1;align-self:center}
+@media(max-width:650px){
+  .learn-promo{align-items:flex-start;padding:16px 14px}
+  .learn-promo-art{flex-basis:56px;margin-right:10px}
+  .learn-promo-actions{min-height:0;gap:10px}
+  .learn-promo-actions .primary{width:100%;justify-content:center}
+  .learn-promo-actions .text-btn{width:100%;text-align:center;padding:4px 0}
+}
+
+/* Banner taman: beri ruang untuk X, jaga teks kanan tetap seimbang. */
+.garden-card{position:relative;padding-right:46px}
+.garden-card.is-closed{display:none !important}
+.garden-note{margin-right:4px}
+@media(max-width:650px){.garden-card{padding-right:42px}}
+
+/* Compact promo on very small screens: button inline so the card stays short. */
+@media(max-width:380px){
+  .learn-promo{padding:14px 40px 14px 12px}
+  .learn-promo-art{display:none}
+  .learn-promo h2{font-size:17px}
+  .learn-promo p{font-size:10.5px;line-height:1.45}
+  .learn-promo-actions{margin-top:8px}
+  .learn-promo-actions .primary{width:auto;padding:7px 12px;font-size:11px;min-height:32px}
+}
+
+/* SVG dalam banner belajar harus mengikuti lebar kolomnya (dulu meluber ke teks). */
+.learn-promo-art svg{display:block;width:100%;height:auto}
+
+/* Atribut hidden harus menang atas display:flex pada banner. */
+#learnPromo[hidden]{display:none!important}
+
+/* Latihan listening: tautan langsung ke TikTok */
+.listening-page{max-width:1100px}.listening-hero{display:flex;justify-content:space-between;align-items:center;gap:28px;margin:14px 0 28px}.listening-hero h1{font:400 clamp(32px,4vw,48px)/1.14 'DM Serif Display',Georgia,serif;color:#354e38;margin:14px 0}.listening-hero h1 em{color:#829f7c;font-weight:400}.listening-hero .subtitle{max-width:530px;line-height:1.7}.listening-art{position:relative;display:grid;place-items:center;flex:none;width:130px;height:130px;border-radius:38px;background:#e6f0e2;color:#8aaa82;font:60px Georgia,serif}.listening-art span{position:absolute;right:-4px;top:4px;font:28px sans-serif;color:#d7a778}.listening-card{display:flex;gap:28px;align-items:center;padding:28px;max-width:900px}.listening-cover{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 185px;min-height:190px;border:1px solid #d5e6d0;border-radius:14px;background:#eff6eb;color:#587a55}.listening-cover>span{font:68px Georgia,serif}.listening-cover small{font-size:10px;letter-spacing:2px;font-weight:700}.listening-cover b{position:absolute;right:15px;top:12px;font-size:22px;color:#b9cfb1}.listening-copy{min-width:0;flex:1}.listening-copy h2{font:400 27px Georgia,serif;color:#344d37;margin:14px 0 8px}.listening-copy>p{color:#778a77;line-height:1.7;font-size:13px}.listening-tags{display:flex;gap:7px;flex-wrap:wrap}.listening-tags span{border-radius:99px;background:#edf4e9;color:#678363;font-size:10px;font-weight:700;letter-spacing:.08em;padding:6px 10px}.listening-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:20px}.listening-actions a{text-decoration:none}.listening-link{display:inline-flex;align-items:center;gap:12px;padding:12px 16px;border-radius:9px}.listening-profile-link{color:#52704f;font-weight:700;font-size:12px}.listening-note{font-size:11px!important;margin:17px 0 0}.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+html[data-theme="dark"] .listening-hero h1,html[data-theme="dark"] .listening-copy h2{color:#e3efdf}html[data-theme="dark"] .listening-art,html[data-theme="dark"] .listening-cover{background:#293e2d;color:#bad2b2;border-color:#435a43}html[data-theme="dark"] .listening-tags span{background:#344a35;color:#c4dabd}html[data-theme="dark"] .listening-profile-link{color:#c2d9b9}
+@media(max-width:650px){.listening-hero{gap:10px;margin:10px 0 20px}.listening-hero h1{font-size:30px}.listening-art{width:72px;height:72px;border-radius:22px;font-size:37px}.listening-art span{font-size:18px}.listening-card{padding:18px;gap:16px;align-items:flex-start}.listening-cover{flex-basis:90px;min-height:110px}.listening-cover>span{font-size:43px}.listening-cover small{font-size:8px;letter-spacing:1px}.listening-cover b{font-size:15px}.listening-copy h2{font-size:21px}.listening-actions{gap:12px;margin-top:15px}}
+@media(max-width:380px){.listening-card{display:block}.listening-cover{width:100%;min-height:92px;margin-bottom:16px}.listening-actions{align-items:flex-start;flex-direction:column}.listening-hero h1{font-size:27px}}

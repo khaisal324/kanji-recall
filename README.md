@@ -180,5 +180,41 @@ Tujuan: pengambilan keputusan berbasis data — fitur mana yang dipakai, berapa 
 - **Privasi:** tanpa email, tanpa isi jawaban, tanpa teks ketikan. ID perangkat anonim di `localStorage['kanji_device_id']`. Pengaturan **opt-out** ada di menu Akun; bila dimatikan, tidak ada data dikirim (diverifikasi: 0 request).
 - **Pengiriman:** batch tiap ~20 detik / 12 event, dan `sendBeacon` saat tab ditutup supaya tidak hilang.
 - **Skema:** `analytics.events`, `analytics.feedback`, `analytics.survey_state` (RLS aktif, hanya RPC `security definer` yang menulis). RPC: `kanji_track`, `kanji_feedback_submit`, `kanji_survey_touch`, `kanji_survey_due`, `kanji_analytics_overview`.
-- **Survey/rating:** kartu 1–5 bintang + chip alasan + komentar opsional. Muncul otomatis setelah ≥3 sesi, lalu maksimal sekali per 14 hari bila sudah diisi; juga bisa dibuka manual ("Beri rating aplikasi" di menu Akun).
+- **Survey/rating:** kartu 1–5 bintang + chip alasan + komentar opsional. Muncul otomatis setelah ≥3 sesi, lalu maksimal sekali per 14 hari sejak terakhir ditampilkan atau diisi; juga bisa dibuka manual ("Beri rating aplikasi" di menu Akun).
 - **Dasbor:** halaman Peringkat → panel *Insight* (khusus admin): DAU/WAU, durasi aktif rata-rata, sesi selesai, grafik pengguna harian, funnel kuis/belajar, retensi D1/D7, rating rata-rata, dan tombol paling sering dipencet.
+
+## Perbaikan UI banner & tombol header (2026-12)
+
+- **Tombol header seragam:** Mode ringan / Gelap / Akun semuanya **34 px** (desktop) dan **32 px** (≤650 px). "Gelap" kembali memakai teks; di ≤380 px hanya ikon agar tetap ≥32 px. "Mode lokal" disembunyikan ≤900 px dan diganti titik status kecil.
+- **Banner promo Belajar:** art 78 px di kiri tanpa ruang kosong, tombol "Mulai belajar ringan" (36 px) dan X untuk menutup. Di ≤380 px judul dikecilkan dan art disembunyikan agar kartu tetap pendek.
+- **Banner taman (kura-kura):** kini punya tombol **X di pojok kanan atas** (28 px, area sentuh 44 px). Menekan X menyembunyikan banner **sampai besok** (`localStorage['kanji_garden_closed']` berisi stempel waktu; dicek per tanggal lokal, jadi muncul lagi keesokan harinya).
+- **Banner promo Belajar** juga punya X (sebelumnya tombol teks "Sembunyikan", perilaku tetap permanen lewat `kanji_learn_promo`).
+- **Pencatatan:** event baru `banner_view` (props `banner`: `garden` | `learn_promo`) saat banner tampil, dan `banner_close` saat X ditekan. Untuk menghitung rasio, bandingkan jumlah event `banner_close` dengan `banner_view` (bukan jumlah perangkat unik) di `analytics.events`:
+  ```sql
+  select props->>'banner' banner,
+         count(*) filter (where name='banner_view')  views,
+         count(*) filter (where name='banner_close') closes,
+         round(100.0*count(*) filter (where name='banner_close')
+               / nullif(count(*) filter (where name='banner_view'),0)) close_pct
+  from analytics.events
+  where name in ('banner_view','banner_close') and created_at > now() - interval '30 days'
+  group by 1;
+  ```
+
+### Berkas setup dan audit tombol
+`supabase_setup.sql` memuat lima RPC analytics sesuai definisi database aktif. `kanji_analytics_overview` memerlukan tabel `kanji_pvp.admins` dan pengguna admin yang didaftarkan secara terpisah. Jika proyek lama memiliki `kanji_track(jsonb)` ber-RETURN `void`, PostgreSQL tidak mengizinkan penggantian tipe return dengan `CREATE OR REPLACE`; migrasi terencana dan peninjauan dependensi diperlukan. Jangan jalankan DROP secara sembarangan.
+
+Lihat `AUDIT_TOMBOL.md` untuk inventaris statis dan batas pemeriksaannya.
+
+- Funnel Insight **PvP dibuka** menghitung event `pvp_open`, bukan pertandingan yang benar-benar dimulai. Survey yang dibuka sendiri dari menu Akun tetap bisa dibuka kapan saja; batas 14 hari berlaku untuk penawaran otomatis dan menggunakan ID perangkat.
+
+### Uji lanjutan
+Pengujian browser lokal mencakup sejumlah alur kuis, belajar, banner, grup tamu, pustaka dan rating dengan server tiruan; tidak menggantikan pengujian login, PvP, grup, dan panel admin menggunakan akun sebenarnya. `supabase_setup.sql` telah diuji dengan PostgreSQL lokal dan simulasi auth; untuk instalasi utuh tetap diperlukan layanan Supabase dan setup PvP/fitur lain yang dijelaskan dalam dokumentasi.
+
+## Listening · Zutto Nihongo
+Menu Listening menampilkan satu kartu yang menautkan video pertama dan tombol ke profil TikTok. Video dibuka di TikTok (tab baru); tidak disalin, tidak di-embed, dan tidak ada jaminan jumlah view atau komentar. Video pertama berlabel JLPT N5 sesuai keterangan videonya.
+
+Daftar tidak sinkron otomatis. Untuk menambah kartu video baru, salin kartu di bagian `#listening` pada `index.html`, ubah judul, tautan video dan `id`/`aria-labelledby` secara berpasangan. Setelah menambah file atau mengubah aset, perbarui nomor `?v=` di `index.html` agar cache pengguna ikut diperbarui. Link profil selalu menuju akun TikTok dan dapat menampilkan video baru walau belum dicantumkan di aplikasi.
+
+### Kontrol data penggunaan
+Di menu Akun, centang data penggunaan tersedia baik sebelum maupun sesudah masuk. Jika centang dimatikan, event yang masih dalam antrean lokal dibuang dan event analytics baru tidak dikirim; pengaturan tersimpan di browser perangkat tersebut. Permintaan yang sudah terlanjur dikirim sebelum dinonaktifkan tidak dapat ditarik kembali. Ini tidak menghapus data yang sudah ada di server atau pengaturan di perangkat lain.

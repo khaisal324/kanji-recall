@@ -12,6 +12,10 @@ function updateGarden(){
   document.querySelector('#gardenBar').style.width=(next?Math.min(100,count/next*100):0)+'%';
 }
 updateGarden();
+// X pada banner taman: hilang sampai besok (tanggal lokal), lalu muncul lagi.
+function gardenClosedToday(){try{const v=Number(localStorage.getItem('kanji_garden_closed')||0);if(!v)return false;return new Date(v).toDateString()===new Date().toDateString()}catch(e){return false}}
+function paintGarden(){const c=document.querySelector('.garden-card');if(c)c.classList.toggle('is-closed',gardenClosedToday());}
+paintGarden();
 const themeButton=document.querySelector('#themeToggle');
 function setTheme(dark){document.documentElement.dataset.theme=dark?'dark':'light';themeButton.setAttribute('aria-pressed',String(dark));themeButton.setAttribute('aria-label',dark?'Aktifkan tema terang':'Aktifkan tema gelap');themeButton.innerHTML=dark?'☀ <span>Terang</span>':'☾ <span>Gelap</span>';try{localStorage.setItem('kanji_theme',dark?'dark':'light')}catch(e){}}
 let initialTheme='light';try{initialTheme=localStorage.getItem('kanji_theme')||'light'}catch(e){}setTheme(initialTheme==='dark');themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark');
