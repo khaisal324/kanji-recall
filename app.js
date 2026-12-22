@@ -1,14 +1,290 @@
-const $=s=>document.querySelector(s);let selected=new Set([1]),selectedCategories=new Set(),queue=[],idx=0,answers=[],interval=null,remaining=0,deadline=null,totalDeadline=null,totalInterval=null,activeMode="total",finishing=false,endedByTotal=false,revealed=false;const days=[...new Set(DATA.map(x=>x.day))].sort((a,b)=>a-b);let sessions=(()=>{try{let g=JSON.parse(localStorage.getItem('kanji_recall_stats_v1')||'{}');return Array.isArray(g.history)?g.history.length:0}catch(e){return 0}})(),nextTimer=null,sessionStart=0,sessionEnd=0,sessionLimit=0;if($('#sessionCount'))$('#sessionCount').innerHTML=`${sessions} <span>sesi</span>`;if($('#totalWords'))$('#totalWords').textContent=DATA.length;
+const $=s=>document.querySelector(s);let selected=new Set([1]),selectedCategories=new Set(),kanjiMood='serious',queue=[],idx=0,answers=[],interval=null,remaining=0,deadline=null,totalDeadline=null,totalInterval=null,activeMode="total",finishing=false,endedByTotal=false,revealed=false;const days=[...new Set(DATA.map(x=>x.day))].sort((a,b)=>a-b);let sessions=(()=>{try{let g=JSON.parse(localStorage.getItem('kanji_recall_stats_v1')||'{}');return Array.isArray(g.history)?g.history.length:0}catch(e){return 0}})(),nextTimer=null,sessionStart=0,sessionEnd=0,sessionLimit=0;if($('#sessionCount'))$('#sessionCount').innerHTML=`${sessions} <span>sesi</span>`;if($('#totalWords'))$('#totalWords').textContent=DATA.length;
 const categoryLabels={verb:'Kata kerja',i_adjective:'Kata sifat -i',na_adjective:'Kata sifat -na'};
 function categoryKey(q){return JSON.stringify([q.kanji.replace(/。+$/,''),q.reading])}
 const CATEGORY_SETS=Object.fromEntries(Object.entries(CATEGORY_KEYS).map(([k,values])=>[k,new Set(values)]));
+
+// Web Audio suara mekanik "tretetetet" + komponen piringan putar (rotary dial) dengan momentum
+let _dialAudioCtx=null;
+function playDialTick(){
+  if(document.body.classList.contains('no-anim'))return;
+  try{
+    let Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx)return;
+    if(!_dialAudioCtx)_dialAudioCtx=new Ctx();
+    if(_dialAudioCtx.state==='suspended')_dialAudioCtx.resume().catch(()=>{});
+    let t=_dialAudioCtx.currentTime;
+    let osc=_dialAudioCtx.createOscillator();
+    let gain=_dialAudioCtx.createGain();
+    osc.type='triangle';
+    osc.frequency.setValueAtTime(1350,t);
+    osc.frequency.exponentialRampToValueAtTime(380,t+0.016);
+    gain.gain.setValueAtTime(0.085,t);
+    gain.gain.exponentialRampToValueAtTime(0.001,t+0.018);
+    osc.connect(gain);gain.connect(_dialAudioCtx.destination);
+    osc.start(t);osc.stop(t+0.02);
+    if(navigator.vibrate)try{navigator.vibrate(5)}catch(_){}
+  }catch(_){}
+}
+window.playAnswerSound=function(ok){
+  if(document.body.classList.contains('no-anim'))return;
+  try{
+    let Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx)return;
+    if(!_dialAudioCtx)_dialAudioCtx=new Ctx();
+    if(_dialAudioCtx.state==='suspended')_dialAudioCtx.resume().catch(()=>{});
+    let t=_dialAudioCtx.currentTime;
+    if(ok){
+      [587.33,880].forEach((freq,i)=>{
+        let osc=_dialAudioCtx.createOscillator(),g=_dialAudioCtx.createGain();
+        osc.type='sine';
+        osc.frequency.setValueAtTime(freq,t+i*0.075);
+        g.gain.setValueAtTime(0.001,t+i*0.075);
+        g.gain.linearRampToValueAtTime(0.075,t+i*0.075+0.015);
+        g.gain.exponentialRampToValueAtTime(0.001,t+i*0.075+0.18);
+        osc.connect(g);g.connect(_dialAudioCtx.destination);
+        osc.start(t+i*0.075);osc.stop(t+i*0.075+0.19);
+      });
+      if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
+    }else{
+      let osc=_dialAudioCtx.createOscillator(),g=_dialAudioCtx.createGain();
+      osc.type='triangle';
+      osc.frequency.setValueAtTime(240,t);
+      osc.frequency.exponentialRampToValueAtTime(150,t+0.16);
+      g.gain.setValueAtTime(0.07,t);
+      g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+      osc.connect(g);g.connect(_dialAudioCtx.destination);
+      osc.start(t);osc.stop(t+0.19);
+      if(navigator.vibrate)try{navigator.vibrate([25,40,25])}catch(_){}
+    }
+  }catch(_){}
+};
+window.mountDayWheel=function(container,items,selectedVal,onSelect){
+  if(!container||!items.length)return null;
+  const N=items.length;
+  const PITCH=98; // 90px item + 8px gap
+  const loopItems=[...items,...items,...items]; // 3 salinan untuk loop mulus 360°
+  container.innerHTML=`<div class="dial-shell">
+    <button type="button" class="dial-arrow" data-step="-1" aria-label="Hari sebelumnya">‹</button>
+    <div class="dial-box" role="listbox" aria-label="Putar untuk memilih hari">
+      <div class="dial-pointer" aria-hidden="true"></div>
+      <div class="dial-fade left" aria-hidden="true"></div>
+      <div class="dial-fade right" aria-hidden="true"></div>
+      <div class="dial-track">
+        ${loopItems.map((it,i)=>`<button type="button" class="dial-item" role="option" data-idx="${i}" data-real="${i%N}" data-val="${it.value}" aria-selected="false"><b>${it.title}</b><small>${it.sub}</small></button>`).join('')}
+      </div>
+    </div>
+    <button type="button" class="dial-arrow" data-step="1" aria-label="Hari berikutnya">›</button>
+  </div>`;
+  const track=container.querySelector('.dial-track');
+  const btns=[...track.querySelectorAll('.dial-item')];
+  let baseIdx=Math.max(0,items.findIndex(x=>String(x.value)===String(selectedVal)));
+  let curSlot=N+baseIdx;
+  let lastTickSlot=curSlot,silent=true,rafId=0,vel=0,dragging=false,touching=false,startX=0,startScroll=0,lastX=0,lastT=0,moved=false,wrapping=false,snapTimer=null;
+
+  function copySpan(){
+    if(btns.length>N)return btns[N].offsetLeft-btns[0].offsetLeft;
+    return N*PITCH;
+  }
+  function slotCenterLeft(i){
+    let el=btns[i];
+    if(!el)return 0;
+    return el.offsetLeft-(track.clientWidth/2)+(el.offsetWidth/2);
+  }
+  function maybeWrap(){
+    if(wrapping||N<2)return;
+    let span=copySpan();
+    if(!span)return;
+    let minEdge=slotCenterLeft(Math.floor(N*0.5));
+    let maxEdge=slotCenterLeft(Math.floor(N*2.5));
+    if(track.scrollLeft<minEdge){
+      wrapping=true;
+      track.scrollLeft+=span;
+      startScroll+=span;
+      lastTickSlot+=N;
+      curSlot+=N;
+      wrapping=false;
+    }else if(track.scrollLeft>maxEdge){
+      wrapping=true;
+      track.scrollLeft-=span;
+      startScroll-=span;
+      lastTickSlot-=N;
+      curSlot-=N;
+      wrapping=false;
+    }
+  }
+  function paintCurve(){
+    if(wrapping)return;
+    maybeWrap();
+    let mid=track.scrollLeft+track.clientWidth/2;
+    let bestI=curSlot,bestD=1e9;
+    for(let i=0;i<btns.length;i++){
+      let el=btns[i];
+      let c=el.offsetLeft+el.offsetWidth/2;
+      let d=Math.abs(c-mid);
+      if(d<bestD){bestD=d;bestI=i}
+      if(d<PITCH*3.5){
+        let norm=Math.min(1,d/(PITCH*2.2));
+        let sc=1.05-norm*0.18;
+        let op=1-norm*0.58;
+        el.style.transform=`scale(${sc.toFixed(3)})`;
+        el.style.opacity=op.toFixed(2);
+      }else{
+        el.style.transform='scale(0.87)';
+        el.style.opacity='0.42';
+      }
+      el.classList.remove('is-center');
+      el.setAttribute('aria-selected','false');
+    }
+    if(btns[bestI]){
+      btns[bestI].classList.add('is-center');
+      btns[bestI].setAttribute('aria-selected','true');
+    }
+    if(bestI!==lastTickSlot){
+      lastTickSlot=bestI;
+      if(!silent)playDialTick();
+    }
+    let prevReal=curSlot%N;
+    let nextReal=bestI%N;
+    curSlot=bestI;
+    if(nextReal!==prevReal&&!silent&&onSelect)onSelect(items[nextReal].value,nextReal);
+  }
+  function scrollToSlot(i,smooth=true){
+    i=Math.max(0,Math.min(btns.length-1,i));
+    let target=slotCenterLeft(i);
+    if(!smooth){silent=true;track.scrollLeft=target;paintCurve();silent=false;return}
+    track.scrollTo({left:target,behavior:'smooth'});
+  }
+  function stopCoast(){if(rafId){cancelAnimationFrame(rafId);rafId=0}clearTimeout(snapTimer)}
+  function scheduleSnap(){
+    clearTimeout(snapTimer);
+    if(dragging||touching||rafId)return;
+    snapTimer=setTimeout(()=>{
+      if(dragging||touching||rafId)return;
+      let target=slotCenterLeft(curSlot);
+      if(Math.abs(track.scrollLeft-target)>1)scrollToSlot(curSlot,true);
+    },110);
+  }
+  function coast(){
+    if(Math.abs(vel)<0.28){rafId=0;scrollToSlot(curSlot,true);return}
+    track.scrollLeft-=vel;
+    vel*=0.962;
+    rafId=requestAnimationFrame(coast);
+  }
+
+  track.addEventListener('scroll',()=>{paintCurve();scheduleSnap()},{passive:true});
+  track.addEventListener('touchstart',()=>{touching=true;stopCoast()},{passive:true});
+  track.addEventListener('touchend',()=>{touching=false;scheduleSnap()},{passive:true});
+  track.addEventListener('touchcancel',()=>{touching=false;scheduleSnap()},{passive:true});
+  track.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch')return;
+    stopCoast();
+    dragging=true;moved=false;vel=0;
+    startX=lastX=e.clientX;startScroll=track.scrollLeft;lastT=performance.now();
+    track.classList.add('dragging');
+    try{track.setPointerCapture(e.pointerId)}catch(_){}
+  });
+  track.addEventListener('pointermove',e=>{
+    if(!dragging)return;
+    let dx=e.clientX-startX;
+    if(Math.abs(dx)>5)moved=true;
+    track.scrollLeft=startScroll-dx;
+    let now=performance.now(),dt=Math.max(6,now-lastT);
+    let inst=((e.clientX-lastX)/dt)*18;
+    vel=Math.max(-65,Math.min(65,vel*0.35+inst*0.65));
+    lastX=e.clientX;lastT=now;
+  });
+  function endDrag(){
+    if(!dragging)return;
+    dragging=false;
+    track.classList.remove('dragging');
+    if(Math.abs(vel)>0.8)rafId=requestAnimationFrame(coast);
+    else scrollToSlot(curSlot,true);
+  }
+  track.addEventListener('pointerup',endDrag);
+  track.addEventListener('pointercancel',endDrag);
+  track.addEventListener('wheel',e=>{
+    if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+      e.preventDefault();
+      clearTimeout(snapTimer);
+      vel=Math.max(-55,Math.min(55,vel-e.deltaY*0.24));
+      if(!rafId)rafId=requestAnimationFrame(coast);
+    }
+  },{passive:false});
+  btns.forEach((b,i)=>{
+    b.addEventListener('click',()=>{if(moved){moved=false;return}stopCoast();scrollToSlot(i,true)});
+  });
+  container.querySelectorAll('.dial-arrow').forEach(a=>{
+    a.onclick=()=>{stopCoast();scrollToSlot(curSlot+Number(a.dataset.step),true)};
+  });
+  requestAnimationFrame(()=>{scrollToSlot(N+baseIdx,false)});
+  return {
+    setValue(val,smooth=false){
+      let idxFound=items.findIndex(x=>String(x.value)===String(val));
+      if(idxFound>=0){curSlot=N+idxFound;lastTickSlot=N+idxFound;scrollToSlot(N+idxFound,smooth)}
+    }
+  };
+};
+
+let kanjiDial=null;
 function selectedPool(){let pool=DATA.filter(x=>selected.has(x.day));if(!selectedCategories.size)return pool;let seen=new Set(pool.map(categoryKey));for(let x of DATA){let k=categoryKey(x);if(!seen.has(k)&&[...selectedCategories].some(c=>CATEGORY_SETS[c].has(k))){pool.push(x);seen.add(k)}}return pool}
-function renderDays(){let html='';for(let d=1;d<=28;d++){let count=DATA.filter(x=>x.day===d).length;html+=`<button class="day ${selected.has(d)?'selected':''}" data-day="${d}" ${!count?'disabled title="PDF tidak tersedia"':''} aria-pressed="${selected.has(d)}"><b>Day ${String(d).padStart(2,'0')}</b><small>${count?count+' kata':'Tidak tersedia'}</small></button>`}for(let [key,label] of Object.entries(categoryLabels)){html+=`<button class="day category-day ${selectedCategories.has(key)?'selected':''}" data-category="${key}" aria-pressed="${selectedCategories.has(key)}"><b>${label}</b><small>${CATEGORY_SETS[key].size} kata unik</small></button>`}$('#days').innerHTML=html;let n=selectedPool().length;$('#selectedCount').textContent=selectedCategories.size?selectedCategories.size+' kategori dipilih':selected.size+' hari dipilih';$('#wordCount').textContent=n+' kosakata';$('#limitHint').textContent=`Maksimal ${n} soal dari materi yang dipilih`;$('#limit').max=n||1;if(n&&+$('#limit').value>n)$('#limit').value=n;$('#start').disabled=!n || (window.cloudUser && (!cloudReady||syncing));$('#selectAll').textContent=selected.size===days.length?'Semua hari dipilih':'Pilih semua hari'}
-function updateSelection(focusLimit=false){let n=selectedPool().length;$('#limit').value=n||1;renderDays();if(focusLimit&&n){let field=$('#limit');field.focus({preventScroll:true});field.select();field.scrollIntoView({behavior:'smooth',block:'center'});}}
-$('#days').onclick=e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let added;if(b.dataset.category){let c=b.dataset.category;added=!selectedCategories.has(c);selected.clear();added?selectedCategories.add(c):selectedCategories.delete(c)}else{let d=+b.dataset.day;added=!selected.has(d);selectedCategories.clear();added?selected.add(d):selected.delete(d)}updateSelection(added)};$('#selectAll').onclick=()=>{selectedCategories.clear();selected=new Set(days);updateSelection(true)};$('#clearDays').onclick=()=>{selected.clear();selectedCategories.clear();updateSelection()};$('#minus').onclick=()=>{$('#limit').value=Math.max(1,(+$('#limit').value||1)-1)};$('#plus').onclick=()=>{$('#limit').value=Math.min(+$('#limit').max,(+$('#limit').value||0)+1)};$('#limit').onchange=()=>{$('#limit').value=Math.max(1,Math.min(+$('#limit').max,Math.floor(+$('#limit').value)||1))};
-function show(id){document.querySelector("#accountOpen").disabled=id==="quiz";["setup","quiz","results","library","pvp","leaderboard","vocab","studyGroup","exam","learn","listening"].forEach(x=>{let node=document.getElementById(x);if(node)node.classList.toggle("hidden",x!==id)});window.scrollTo(0,0);if(id==="setup")window.dispatchEvent(new Event("kanji:board-refresh"))}
+function calcMoodCount(poolLen,mood){if(!poolLen)return 0;return mood==='casual'?Math.max(1,Math.ceil(poolLen*0.5)):poolLen}
+function updateKanjiMeta(){
+  let n=selectedPool().length;
+  let c=calcMoodCount(n,kanjiMood);
+  let activeDay=[...selected][0];
+  let activeCat=[...selectedCategories][0];
+  $('#selectedCount').textContent=activeCat?categoryLabels[activeCat]:('Day '+String(activeDay||1).padStart(2,'0')+' dipilih');
+  $('#wordCount').textContent=n+' kosakata';
+  $('#limit').value=c||1;
+  let badge=$('#moodCountBadge');if(badge)badge.textContent=(kanjiMood==='casual'?'50% · ':'100% · ')+c+' SOAL';
+  $('#limitHint').textContent=kanjiMood==='casual'
+    ?`Mode Santai: ${c} dari ${n} soal (50%) untuk pemanasan & cicil materi. Tidak menggantikan nilai Serius di rapor.`
+    :`Mode Serius: seluruh ${c} soal (100%) keluar & resmi masuk nilai rapor guru.`;
+  let mc=$('#moodCasual'),ms=$('#moodSerious');
+  if(mc){mc.classList.toggle('active',kanjiMood==='casual');mc.setAttribute('aria-checked',String(kanjiMood==='casual'))}
+  if(ms){ms.classList.toggle('active',kanjiMood==='serious');ms.setAttribute('aria-checked',String(kanjiMood==='serious'))}
+  $('#start').disabled=!n || (window.cloudUser && (!cloudReady||syncing));
+  document.querySelectorAll('#kanjiCats button').forEach(b=>b.classList.toggle('active',selectedCategories.has(b.dataset.category)));
+}
+function renderDays(){
+  let items=days.map(d=>({value:d,title:'Day '+String(d).padStart(2,'0'),sub:DATA.filter(x=>x.day===d).length+' kata'}));
+  let curDay=[...selected][0]||days[0]||1;
+  kanjiDial=window.mountDayWheel($('#days'),items,curDay,val=>{
+    selectedCategories.clear();
+    selected=new Set([Number(val)]);
+    updateKanjiMeta();
+  });
+  let catBox=$('#kanjiCats');
+  if(catBox){
+    catBox.innerHTML='<span class="dial-cats-lbl">Atau kategori:</span>'+Object.entries(categoryLabels).map(([key,label])=>`<button type="button" class="dial-cat-chip ${selectedCategories.has(key)?'active':''}" data-category="${key}">${label} <small>(${CATEGORY_SETS[key].size})</small></button>`).join('');
+    catBox.onclick=e=>{
+      let b=e.target.closest('[data-category]');if(!b)return;
+      let c=b.dataset.category;
+      if(selectedCategories.has(c)){selectedCategories.clear();if(!selected.size)selected=new Set([curDay])}
+      else{selected.clear();selectedCategories.clear();selectedCategories.add(c)}
+      updateKanjiMeta();
+    };
+  }
+  updateKanjiMeta();
+}
+function updateSelection(){
+  let curDay=[...selected][0];
+  if(kanjiDial&&curDay)kanjiDial.setValue(curDay,false);
+  updateKanjiMeta();
+}
+let _mc=$('#moodCasual');if(_mc)_mc.onclick=()=>{kanjiMood='casual';updateKanjiMeta()};
+let _ms=$('#moodSerious');if(_ms)_ms.onclick=()=>{kanjiMood='serious';updateKanjiMeta()};
+function show(id){document.querySelector("#accountOpen").disabled=id==="quiz";["setup","kanji","quiz","results","library","pvp","leaderboard","vocab","studyGroup","exam","learn","listening"].forEach(x=>{let node=document.getElementById(x);if(node)node.classList.toggle("hidden",x!==id)});window.scrollTo(0,0);if(id==="setup"){window.dispatchEvent(new Event("kanji:board-refresh"));if(typeof updateGarden==='function')try{updateGarden()}catch(_){}}}
+window.openKanjiSetup=function(dayNum){
+  if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
+  if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji? Progres sesi tidak akan disimpan.'))return;stop()}
+  if(window.vocabActive){if(!confirm('Akhiri sesi kosakata? Progres sesi ini tidak disimpan.'))return;if(typeof vStop==='function')vStop()}
+  if(dayNum&&days.includes(Number(dayNum))){selectedCategories.clear();selected=new Set([Number(dayNum)])}
+  show('kanji');if(typeof activateNav==='function')activateNav('kanji');
+  requestAnimationFrame(()=>updateSelection());
+};
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-$("#start").onclick=()=>{if(window.cloudUser&&(!cloudReady||syncing))return;let pool=selectedPool();if(!pool.length)return;let count=Math.max(1,Math.min(pool.length,Math.floor(+$("#limit").value)||1));$("#limit").value=count;queue=shuffle(pool).slice(0,count);sessionStart=Date.now();sessionEnd=0;sessionLimit=count;idx=0;answers=[];finishing=false;endedByTotal=false;if(window.KanjiTrack)KanjiTrack('quiz_start',{count:count,mode:activeMode,cats:selectedCategories.size});activeMode=$("#timeMode").value;totalDeadline=activeMode==="total"?performance.now()+(+$("#totalTimer").value)*1000:null;show("quiz");renderQuiz();if(totalDeadline!==null){updateTotalClock();totalInterval=setInterval(updateTotalClock,200)}};
+$("#start").onclick=()=>{if(window.cloudUser&&(!cloudReady||syncing))return;let pool=selectedPool();if(!pool.length)return;let count=calcMoodCount(pool.length,kanjiMood);$("#limit").value=count;queue=shuffle(pool).slice(0,count);sessionStart=Date.now();sessionEnd=0;sessionLimit=count;idx=0;answers=[];finishing=false;endedByTotal=false;window.kanjiQuizActive=true;if(window.KanjiTrack)KanjiTrack('quiz_start',{count:count,mode:activeMode,mood:kanjiMood,cats:selectedCategories.size});activeMode=$("#timeMode").value;totalDeadline=activeMode==="total"?performance.now()+(+$("#totalTimer").value)*1000:null;show("quiz");renderQuiz();if(totalDeadline!==null){updateTotalClock();totalInterval=setInterval(updateTotalClock,200)}};
 // Convert common Hepburn and keyboard-style romaji to hiragana for answer checking.
 const kanaMap={a:'あ',i:'い',u:'う',e:'え',o:'お',ka:'か',ki:'き',ku:'く',ke:'け',ko:'こ',sa:'さ',shi:'し',si:'し',su:'す',se:'せ',so:'そ',ta:'た',chi:'ち',ti:'ち',tsu:'つ',tu:'つ',te:'て',to:'と',na:'な',ni:'に',nu:'ぬ',ne:'ね',no:'の',ha:'は',hi:'ひ',fu:'ふ',hu:'ふ',he:'へ',ho:'ほ',ma:'ま',mi:'み',mu:'む',me:'め',mo:'も',ya:'や',yu:'ゆ',yo:'よ',ra:'ら',ri:'り',ru:'る',re:'れ',ro:'ろ',wa:'わ',wo:'を',ga:'が',gi:'ぎ',gu:'ぐ',ge:'げ',go:'ご',za:'ざ',ji:'じ',zi:'じ',zu:'ず',ze:'ぜ',zo:'ぞ',da:'だ',di:'ぢ',du:'づ',de:'で',do:'ど',ba:'ば',bi:'び',bu:'ぶ',be:'べ',bo:'ぼ',pa:'ぱ',pi:'ぴ',pu:'ぷ',pe:'ぺ',po:'ぽ',kya:'きゃ',kyu:'きゅ',kyo:'きょ',sha:'しゃ',shu:'しゅ',sho:'しょ',sya:'しゃ',syu:'しゅ',syo:'しょ',cha:'ちゃ',chu:'ちゅ',cho:'ちょ',tya:'ちゃ',tyu:'ちゅ',tyo:'ちょ',nya:'にゃ',nyu:'にゅ',nyo:'にょ',hya:'ひゃ',hyu:'ひゅ',hyo:'ひょ',mya:'みゃ',myu:'みゅ',myo:'みょ',rya:'りゃ',ryu:'りゅ',ryo:'りょ',gya:'ぎゃ',gyu:'ぎゅ',gyo:'ぎょ',ja:'じゃ',ju:'じゅ',jo:'じょ',jya:'じゃ',jyu:'じゅ',jyo:'じょ',bya:'びゃ',byu:'びゅ',byo:'びょ',pya:'ぴゃ',pyu:'ぴゅ',pyo:'ぴょ'};
 function normalize(s){s=s.normalize('NFKC').toLowerCase().replace(/[\s～〜~'’\-.]/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));let out='';for(let i=0;i<s.length;){let c=s[i];if(!/[a-z]/.test(c)){out+=c;i++;continue}if(c==='n'&&(i===s.length-1||s[i+1]==="'"||(!/[aiueoyn]/.test(s[i+1])))){out+='ん';i+=s[i+1]==="'"?2:1;continue}if(c==='n'&&s[i+1]==='n'){out+='ん';i+=/[aiueoy]/.test(s[i+2]||'')?1:2;continue}if(c===s[i+1]&&/[bcdfghjklmpqrstvwxyz]/.test(c)){out+='っ';i++;continue}let match=false;for(let n=3;n>=1;n--){let part=s.slice(i,i+n);if(kanaMap[part]){out+=kanaMap[part];i+=n;match=true;break}}if(!match){out+=c;i++}}return out}
@@ -55,9 +331,27 @@ function answerForSubmit(raw,reading){
   return typed;
 }
 window.answerForSubmit=answerForSubmit;
-$('#timeMode').onchange=()=>{$('#totalSettings').classList.toggle('hidden',$('#timeMode').value!=='total');$('#questionSettings').classList.toggle('hidden',$('#timeMode').value!=='question')};
+function wireTimeChips(groupSel,inputSel,onChange){
+  let g=document.querySelector(groupSel),inp=document.querySelector(inputSel);
+  if(!g||!inp)return;
+  g.onclick=e=>{
+    let b=e.target.closest('button[data-val],button[data-tm]');if(!b)return;
+    let val=b.dataset.tm||b.dataset.val;
+    inp.value=val;
+    g.querySelectorAll('button').forEach(x=>{let on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-checked',String(on))});
+    if(onChange)onChange(val);
+  };
+}
+wireTimeChips('#timeModeGroup','#timeMode',val=>{
+  $('#totalSettings').classList.toggle('hidden',val!=='total');
+  $('#questionSettings').classList.toggle('hidden',val!=='question');
+});
+wireTimeChips('#totalTimerGroup','#totalTimer');
+wireTimeChips('#timerGroup','#timer');
 function stopQuestion(){clearInterval(interval);interval=null}
-function stop(){stopQuestion();clearTimeout(nextTimer);nextTimer=null;clearInterval(totalInterval);totalInterval=null}
+function recordKanjiAbandoned(){if(!window.kanjiQuizActive||finishing)return;window.kanjiQuizActive=false;if(window.cloudRecordAbandoned){window.cloudRecordAbandoned({mode:'kanji',date:new Date().toISOString(),started_at:sessionStart?new Date(sessionStart).toISOString():null,duration_s:sessionStart?Math.max(0,Math.round((Date.now()-sessionStart)/1000)):null,days:[...new Set((queue||[]).map(q=>q.day))].sort((a,b)=>a-b),categories:[...selectedCategories],answered:answers.length,total:queue.length})}}
+function stop(){recordKanjiAbandoned();window.kanjiQuizActive=false;stopQuestion();clearTimeout(nextTimer);nextTimer=null;clearInterval(totalInterval);totalInterval=null}
+window.addEventListener('beforeunload',e=>{if(window.kanjiQuizActive||window.vocabActive){e.preventDefault();e.returnValue=''}});
 function goNext(){clearTimeout(nextTimer);nextTimer=null;if(totalExpired()){endTotal();return}idx++;if(idx===queue.length)finish();else{renderQuiz();schedulePin()}}
 function totalExpired(){return totalDeadline!==null&&performance.now()>=totalDeadline}
 function endTotal(){if(finishing)return;endedByTotal=true;stop();for(let i=answers.length;i<queue.length;i++)answers.push({q:queue[i],ok:false,timeout:true,typed:'',unanswered:true});finish()}
@@ -68,10 +362,10 @@ function pinQuizTop(){if(window.innerWidth>750)return;let card=document.querySel
 function autoCheckAnswer(){if(revealed||finishing)return;let field=document.querySelector('#typedAnswer');if(!field)return;let typed=field.value.trim();if(!typed||idx>=queue.length){clearTimeout(window.__autoCheck);return}if(totalExpired()){endTotal();return}clearTimeout(window.__autoCheck);window.__autoCheck=setTimeout(()=>{if(revealed||finishing)return;let now=document.querySelector('#typedAnswer');if(!now||now.readOnly)return;let value=now.value.trim();if(!value)return;let valid=queue[idx].reading.split(/[、,／/]/).map(normalize);if(valid.includes(normalize(value))||answerMatches(value,queue[idx].reading))reveal(false);
       else if(answerMatches(value,queue[idx].reading.replace(/[、,／/].*$/,'')))reveal(false)},180)}
 window.addEventListener('resize',fitQuizKanji);window.addEventListener('orientationchange',()=>setTimeout(fitQuizKanji,250));
-function renderQuiz(){stopQuestion();if(totalDeadline!==null && !totalInterval)totalInterval=setInterval(updateTotalClock,200);if(totalExpired()){endTotal();return}revealed=false;remaining=activeMode==='question'?+$('#timer').value:0;deadline=remaining?performance.now()+remaining*1000:null;let q=queue[idx];$('#quiz').innerHTML=`<div class="quiz-head"><button class="back" id="quit">← Kembali ke pengaturan</button><span class="eyebrow muted">FAST RECALL</span></div><div class="progress"><span style="width:${idx/queue.length*100}%"></span></div><div class="card quiz-card"><div class="quiz-meta"><span>SOAL ${idx+1} / ${queue.length}</span><span>DAY ${String(q.day).padStart(2,'0')}</span></div><div class="kanji"></div><div class="quiz-prompt">Ketik cara baca kanji dalam hiragana atau romaji.</div><div class="timer" id="clock"></div><form class="quiz-actions answer-dock" id="answerForm"><input class="answer-input" id="typedAnswer" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="done" placeholder="Contoh: かんじ atau kanji" aria-label="Ketik cara baca" aria-describedby="autoHint" required><div class="answer-tools"><span id="autoHint">Benar terdeteksi otomatis · lewati jika tidak tahu</span><button type="button" id="skipAnswer">Lewati soal</button></div></form><div id="answer"></div></div>`;$('#quiz .kanji').textContent=q.kanji;fitQuizKanji();$('#quit').onclick=()=>{if(confirm('Akhiri sesi ini? Progres sesi tidak akan disimpan.')){stop();show('setup')}else if(totalExpired())endTotal()};$('#answerForm').onsubmit=e=>{e.preventDefault();autoCheckAnswer();if(!revealed){let hint=$('#autoHint');if(hint)hint.textContent='Belum cocok — periksa ejaan atau lewati soal.'}};$('#skipAnswer').onclick=()=>{if(!revealed)reveal(false)};let answerField=$('#typedAnswer');answerField.addEventListener('input',autoCheckAnswer);answerField.addEventListener('compositionend',autoCheckAnswer);answerField.addEventListener('focus',()=>{clearTimeout(window.__kanjiPinTimer);window.__kanjiPinTimer=setTimeout(()=>{pinQuizTop();if(window.innerWidth<=750){let top=document.querySelector('#quiz .quiz-card');if(top)window.scrollTo({top:top.getBoundingClientRect().top+window.scrollY-8,behavior:'auto'})}},320)});try{answerField.focus({preventScroll:true})}catch(_){answerField.focus()}$('#clock').textContent=remaining?`◷ ${remaining} detik`:'◷ Tanpa batas waktu';if(totalDeadline!==null)updateTotalClock();$('#typedAnswer').focus();if(deadline!==null)interval=setInterval(()=>{remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));$('#clock').textContent=`◷ ${remaining} detik`;if(performance.now()>=deadline)reveal(true)},100)}
-function reveal(timeout){if(revealed||finishing)return;if(totalExpired()){endTotal();return}timeout=timeout||(deadline!==null && performance.now()>=deadline);revealed=true;stopQuestion();let q=queue[idx],typed=$('#typedAnswer').value.trim();let valid=q.reading.split(/[、,／/]/).map(normalize);let ok=!timeout&&(valid.includes(normalize(typed))||answerMatches(typed,q.reading));answers.push({q,ok,timeout,typed});let field=$('#typedAnswer'),tools=$('.answer-tools');if(field){field.readOnly=true;field.classList.add(ok?'auto-right':'auto-miss')}if(tools)tools.innerHTML=`<span id="autoHint">${ok?'Terdeteksi benar otomatis ✨':'Jawaban dibuka'}</span>`;$('#answerForm')?.classList.add('answered');if(activeMode!=='total')$('#clock').textContent=timeout?'Waktu habis':ok?'Jawaban benar':'Belum tepat';let box=document.createElement('div');box.className='answer '+(ok?'answer-correct':'answer-wrong');box.setAttribute('role','status');let badge=document.createElement('div');badge.className='feedback-icon';badge.textContent=ok?'✓':'×';badge.setAttribute('aria-hidden','true');let strong=document.createElement('strong');strong.textContent=q.reading;let p=document.createElement('p');p.textContent=q.meaning;let info=document.createElement('div');info.className='answer-feedback';info.textContent=timeout?'Waktu habis — belum tepat':ok?'Benar! Hebat ✨':'Belum tepat — coba lagi di sesi berikutnya';let typedLine=document.createElement('p');typedLine.className='your-answer';typedLine.textContent=!ok&&!timeout?'Jawabanmu: '+typed:'';box.append(badge,info,strong,p,typedLine);if(ok){let sparkles=document.createElement('div');sparkles.className='celebration';sparkles.setAttribute('aria-hidden','true');for(let i=0;i<12;i++){let piece=document.createElement('i');piece.style.setProperty('--i',i);sparkles.append(piece)}box.append(sparkles)}$('#answer').append(box);let nav=document.createElement('div');nav.className='next-actions';let nextBtn=document.createElement('button');nextBtn.type='button';nextBtn.className='primary';nextBtn.id='next';nextBtn.innerHTML=`${idx+1===queue.length?'Lihat hasil':'Soal berikutnya'} <span>→</span>`;nav.append(nextBtn);$('#answer').append(nav);$('#next').onclick=()=>goNext();try{$('#next').focus({preventScroll:true})}catch(_){$('#next').focus()}if(ok){let note=document.createElement('p');note.className='auto-next';note.textContent=idx+1===queue.length?'Menyiapkan hasil…':'Lanjut otomatis ke soal berikutnya…';box.append(note);nextTimer=setTimeout(()=>{if(revealed&&!finishing&&$('#next'))goNext()},900)}}
+function renderQuiz(){stopQuestion();if(totalDeadline!==null && !totalInterval)totalInterval=setInterval(updateTotalClock,200);if(totalExpired()){endTotal();return}revealed=false;remaining=activeMode==='question'?+$('#timer').value:0;deadline=remaining?performance.now()+remaining*1000:null;let q=queue[idx];$('#quiz').innerHTML=`<div class="quiz-head"><button class="back" id="quit">← Kembali ke pengaturan</button><span class="eyebrow muted">FAST RECALL</span></div><div class="progress"><span style="width:${idx/queue.length*100}%"></span></div><div class="card quiz-card"><div class="quiz-meta"><span>SOAL ${idx+1} / ${queue.length}</span><span>DAY ${String(q.day).padStart(2,'0')}</span></div><div class="kanji"></div><div class="quiz-prompt">Ketik cara baca kanji dalam hiragana atau romaji.</div><div class="timer" id="clock"></div><form class="quiz-actions answer-dock" id="answerForm" autocomplete="off"><input class="answer-input" id="typedAnswer" autocomplete="off" autocorrect="off" data-form-type="other" name="practice-${Math.random().toString(36).slice(2)}" autocapitalize="off" spellcheck="false" inputmode="text" enterkeyhint="done" placeholder="Contoh: かんじ atau kanji" aria-label="Ketik cara baca" aria-describedby="autoHint" required><div class="answer-tools"><span id="autoHint">Benar terdeteksi otomatis · lewati jika tidak tahu</span><button type="button" id="skipAnswer">Lewati soal</button></div></form><div id="answer"></div></div>`;$('#quiz .kanji').textContent=q.kanji;fitQuizKanji();$('#quit').onclick=()=>{if(confirm('Akhiri sesi ini? Progres sesi tidak akan disimpan.')){stop();show('kanji');if(typeof activateNav==='function')activateNav('kanji')}else if(totalExpired())endTotal()};$('#answerForm').onsubmit=e=>{e.preventDefault();autoCheckAnswer();if(!revealed){let hint=$('#autoHint');if(hint)hint.textContent='Belum cocok — periksa ejaan atau lewati soal.'}};$('#skipAnswer').onclick=()=>{if(!revealed)reveal(false)};let answerField=$('#typedAnswer');answerField.addEventListener('input',autoCheckAnswer);answerField.addEventListener('compositionend',autoCheckAnswer);answerField.addEventListener('focus',()=>{clearTimeout(window.__kanjiPinTimer);window.__kanjiPinTimer=setTimeout(()=>{pinQuizTop();if(window.innerWidth<=750){let top=document.querySelector('#quiz .quiz-card');if(top)window.scrollTo({top:top.getBoundingClientRect().top+window.scrollY-8,behavior:'auto'})}},320)});try{answerField.focus({preventScroll:true})}catch(_){answerField.focus()}$('#clock').textContent=remaining?`◷ ${remaining} detik`:'◷ Tanpa batas waktu';if(totalDeadline!==null)updateTotalClock();$('#typedAnswer').focus();if(deadline!==null)interval=setInterval(()=>{remaining=Math.max(0,Math.ceil((deadline-performance.now())/1000));$('#clock').textContent=`◷ ${remaining} detik`;if(performance.now()>=deadline)reveal(true)},100)}
+function reveal(timeout){if(revealed||finishing)return;if(totalExpired()){endTotal();return}timeout=timeout||(deadline!==null && performance.now()>=deadline);revealed=true;stopQuestion();let q=queue[idx],typed=$('#typedAnswer').value.trim();let valid=q.reading.split(/[、,／/]/).map(normalize);let ok=!timeout&&(valid.includes(normalize(typed))||answerMatches(typed,q.reading));answers.push({q,ok,timeout,typed});let qCard=document.querySelector('#quiz .quiz-card');if(qCard){qCard.classList.remove('card-correct','card-wrong');void qCard.offsetWidth;qCard.classList.add(ok?'card-correct':'card-wrong')}if(window.playAnswerSound)window.playAnswerSound(ok);let field=$('#typedAnswer'),tools=$('.answer-tools');if(field){field.readOnly=true;field.classList.add(ok?'auto-right':'auto-miss')}if(tools)tools.innerHTML=`<span id="autoHint">${ok?'Terdeteksi benar otomatis ✨':'Jawaban dibuka'}</span>`;$('#answerForm')?.classList.add('answered');if(activeMode!=='total')$('#clock').textContent=timeout?'Waktu habis':ok?'Jawaban benar':'Belum tepat';let box=document.createElement('div');box.className='answer '+(ok?'answer-correct':'answer-wrong');box.setAttribute('role','status');let badge=document.createElement('div');badge.className='feedback-icon';badge.textContent=ok?'✓':'×';badge.setAttribute('aria-hidden','true');let strong=document.createElement('strong');strong.textContent=q.reading;let p=document.createElement('p');p.textContent=q.meaning;let info=document.createElement('div');info.className='answer-feedback';info.textContent=timeout?'Waktu habis — belum tepat':ok?'Benar! Hebat ✨':'Belum tepat — coba lagi di sesi berikutnya';let typedLine=document.createElement('p');typedLine.className='your-answer';typedLine.textContent=!ok&&!timeout?'Jawabanmu: '+typed:'';box.append(badge,info,strong,p,typedLine);if(ok){let sparkles=document.createElement('div');sparkles.className='celebration';sparkles.setAttribute('aria-hidden','true');for(let i=0;i<12;i++){let piece=document.createElement('i');piece.style.setProperty('--i',i);sparkles.append(piece)}box.append(sparkles)}$('#answer').append(box);let nav=document.createElement('div');nav.className='next-actions';let nextBtn=document.createElement('button');nextBtn.type='button';nextBtn.className='primary';nextBtn.id='next';nextBtn.innerHTML=`${idx+1===queue.length?'Lihat hasil':'Soal berikutnya'} <span>→</span>`;nav.append(nextBtn);$('#answer').append(nav);$('#next').onclick=()=>goNext();try{$('#next').focus({preventScroll:true})}catch(_){$('#next').focus()}if(ok){let note=document.createElement('p');note.className='auto-next';note.textContent=idx+1===queue.length?'Menyiapkan hasil…':'Lanjut otomatis ke soal berikutnya…';box.append(note);nextTimer=setTimeout(()=>{if(revealed&&!finishing&&$('#next'))goNext()},900)}}
 function fmtDuration(ms){let sec=Math.max(0,Math.round(ms/1000));let m=Math.floor(sec/60),s=sec%60;return m?m+' menit '+String(s).padStart(2,'0')+' detik':s+' detik'}
 function fmtClock(d){return d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function sessionSettingsLabel(){let mode=activeMode==='question'?'Per soal '+$('#timer').value+' detik':'Waktu total '+$('#totalTimer').value+' detik';let cats=selectedCategories.size?[...selectedCategories].map(c=>categoryLabels[c]).join(', '):'Kanji hari terpilih';return mode+' · '+cats}
 function sessionInfoBlock(){let start=new Date(sessionStart||Date.now());let end=new Date(sessionEnd||Date.now());let ms=Math.max(0,(sessionEnd||Date.now())-(sessionStart||Date.now()));let daysLabel=[...selected].sort((x,y)=>x-y).join(', ');return `<div class="session-info"><div class="session-info-title">Informasi sesi</div><div class="session-info-grid"><div><span>Mulai</span><b>${fmtClock(start)}</b></div><div><span>Selesai</span><b>${fmtClock(end)}</b></div><div><span>Waktu ditempuh</span><b>${fmtDuration(ms)}</b></div><div><span>Jumlah soal</span><b>${sessionLimit||answers.length}</b></div><div><span>Pengaturan waktu</span><b>${activeMode==='question'?'Per soal '+$('#timer').value+' detik':'Total '+$('#totalTimer').value+' detik'}</b></div><div><span>Materi</span><b>${selectedCategories.size?[...selectedCategories].map(c=>categoryLabels[c]).join(', '):'Day '+daysLabel}</b></div></div></div>`}
-async function finish(){if(finishing)return;finishing=true;stop();sessionEnd=sessionEnd||Date.now();let report=await recordSession(answers);let good=report.correct;if(window.KanjiTrack)KanjiTrack('quiz_end',{total:answers.length,correct:good,endedByTotal:!!endedByTotal});$('#results').innerHTML=`<button class="back" id="resultBack">← Kembali ke pengaturan</button><div class="card quiz-card"><div class="eyebrow" style="justify-content:center">✦ &nbsp; SESI SELESAI</div><h2 style="font: 32px Georgia,serif; font-weight:400">${endedByTotal?"Waktu sesi habis":"Kerja bagus!"}</h2><p class="quiz-prompt">${endedByTotal?"Soal yang belum dijawab dihitung salah.":['Setiap latihan adalah langkah maju.','Sedikit demi sedikit, kamu terus berkembang.','Bagus! Satu sesi lagi untuk perjalananmu.','Terus melangkah, satu kanji demi satu kanji.'][Math.floor(Math.random()*4)]}</p><div class="result-number">${good} / ${answers.length}</div><p class="quiz-prompt">jawaban benar · ${answers.length-good} perlu diulang</p><div class="session-summary" id="sessionSummary"></div>${sessionInfoBlock()}<div class="review-list" id="review"></div><div class="result-actions"><button class="primary" id="again">Latihan lagi ↗</button><button class="secondary" id="home">Ubah pengaturan</button></div></div>`;let summary=$('#sessionSummary');let rows=Object.entries(report.perDay).sort((a,b)=>+a[0]-+b[0]).map(([day,v])=>{let m=dayMastery(+day);return `<div class="session-day"><b>Day ${day}</b><span>${v.correct}/${v.total} benar · mastery ${m.percent}%</span></div>`}).join('');summary.innerHTML=`<div class="session-stat-grid"><div><b>${Math.round(good/answers.length*100)}%</b><small>AKURASI SESI</small></div><div><b>${answers.filter(x=>x.timeout).length}</b><small>WAKTU HABIS</small></div><div><b>${Object.keys(report.perDay).length}</b><small>HARI DILATIH</small></div></div><div class="session-breakdown"><h3>Hasil per materi</h3>${rows}<p>Mastery dihitung dari jawaban terakhir untuk setiap kata di seluruh sesi selesai.</p>${report.saved?'':'<p class="save-warning">Statistik belum tersinkron. Buka menu akun untuk mencoba lagi.</p>'}</div>`;let list=$('#review');if(answers.some(x=>!x.ok)){let title=document.createElement('h3');title.textContent='Kata untuk diulang';list.append(title)}answers.filter(x=>!x.ok).forEach(({q,timeout,typed,unanswered})=>{let row=document.createElement('div');row.className='review-row';let a=document.createElement('b');a.textContent=q.kanji+' · '+q.reading;let b=document.createElement('span');b.textContent=q.meaning+(unanswered?' · belum dijawab (waktu habis)':timeout?' · waktu habis':typed?' · jawaban: '+typed:'');row.append(a,b);list.append(row)});$('#resultBack').onclick=$('#home').onclick=()=>show('setup');$('#again').onclick=()=>$('#start').click();show('results')}renderDays();
+async function finish(){if(finishing)return;finishing=true;stop();sessionEnd=sessionEnd||Date.now();let sMeta={mood:kanjiMood,started_at:new Date(sessionStart||sessionEnd).toISOString(),duration_s:Math.max(0,Math.round((sessionEnd-(sessionStart||sessionEnd))/1000)),timer_mode:activeMode||'none',timer_val:activeMode==='question'?(+$('#timer').value||0):activeMode==='total'?(+$('#totalTimer').value||0):0,categories:[...selectedCategories],ended_by_total:!!endedByTotal};let report=await recordSession(answers,sMeta);let good=report.correct;if(window.KanjiTrack)KanjiTrack('quiz_end',{total:answers.length,correct:good,endedByTotal:!!endedByTotal});$('#results').innerHTML=`<button class="back" id="resultBack">← Kembali ke pengaturan</button><div class="card quiz-card"><div class="eyebrow" style="justify-content:center">✦ &nbsp; SESI SELESAI</div><h2 style="font: 32px Georgia,serif; font-weight:400">${endedByTotal?"Waktu sesi habis":"Kerja bagus!"}</h2><p class="quiz-prompt">${endedByTotal?"Soal yang belum dijawab dihitung salah.":['Setiap latihan adalah langkah maju.','Sedikit demi sedikit, kamu terus berkembang.','Bagus! Satu sesi lagi untuk perjalananmu.','Terus melangkah, satu kanji demi satu kanji.'][Math.floor(Math.random()*4)]}</p><div class="result-number">${good} / ${answers.length}</div><p class="quiz-prompt">jawaban benar · ${answers.length-good} perlu diulang</p><div class="session-summary" id="sessionSummary"></div>${sessionInfoBlock()}<div class="review-list" id="review"></div><div class="result-actions"><button class="primary" id="again">Latihan lagi ↗</button><button class="secondary" id="home">Ubah pengaturan</button></div></div>`;let summary=$('#sessionSummary');let rows=Object.entries(report.perDay).sort((a,b)=>+a[0]-+b[0]).map(([day,v])=>{let m=dayMastery(+day);return `<div class="session-day"><b>Day ${day}</b><span>${v.correct}/${v.total} benar · mastery ${m.percent}%</span></div>`}).join('');summary.innerHTML=`<div class="session-stat-grid"><div><b>${Math.round(good/answers.length*100)}%</b><small>AKURASI SESI</small></div><div><b>${answers.filter(x=>x.timeout).length}</b><small>WAKTU HABIS</small></div><div><b>${Object.keys(report.perDay).length}</b><small>HARI DILATIH</small></div></div><div class="session-breakdown"><h3>Hasil per materi</h3>${rows}<p>Mastery dihitung dari jawaban terakhir untuk setiap kata di seluruh sesi selesai.</p>${report.saved?'':'<p class="save-warning">Statistik belum tersinkron. Buka menu akun untuk mencoba lagi.</p>'}</div>`;let list=$('#review');if(answers.some(x=>!x.ok)){let title=document.createElement('h3');title.textContent='Kata untuk diulang';list.append(title)}answers.filter(x=>!x.ok).forEach(({q,timeout,typed,unanswered})=>{let row=document.createElement('div');row.className='review-row';let a=document.createElement('b');a.textContent=q.kanji+' · '+q.reading;let b=document.createElement('span');b.textContent=q.meaning+(unanswered?' · belum dijawab (waktu habis)':timeout?' · waktu habis':typed?' · jawaban: '+typed:'');row.append(a,b);list.append(row)});$('#resultBack').onclick=$('#home').onclick=()=>{show('kanji');if(typeof activateNav==='function')activateNav('kanji')};$('#again').onclick=()=>$('#start').click();show('results')}renderDays();

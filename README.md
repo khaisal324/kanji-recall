@@ -218,3 +218,6 @@ Daftar tidak sinkron otomatis. Untuk menambah kartu video baru, salin kartu di b
 
 ### Kontrol data penggunaan
 Di menu Akun, centang data penggunaan tersedia baik sebelum maupun sesudah masuk. Jika centang dimatikan, event yang masih dalam antrean lokal dibuang dan event analytics baru tidak dikirim; pengaturan tersimpan di browser perangkat tersebut. Permintaan yang sudah terlanjur dikirim sebelum dinonaktifkan tidak dapat ditarik kembali. Ini tidak menghapus data yang sudah ada di server atau pengaturan di perangkat lain.
+
+### Saran keyboard dan riwayat jawaban
+Kolom jawaban latihan, ujian, dan pertandingan menggunakan `autocomplete="off"`, `autocorrect="off"`, `autocapitalize="off"`, `spellcheck="false"`, dan nama field yang berubah untuk mengurangi saran riwayat browser. Browser atau keyboard pihak ketiga dapat mengabaikan sebagian pengaturan, terutama saran/konversi IME bahasa Jepang. Pengaturan ini tidak menghapus riwayat yang sudah tersimpan.

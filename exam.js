@@ -203,7 +203,7 @@ function examPlaying(d){
       <p class="exam-hintline" id="exHintline">Mode ujian · nilai 0–100 · tanpa animasi</p>
       <div class="progress exam-progress"><span id="exProgress" style="width:${d.round/d.total*100}%"></span></div>
       <div class="exam-question"><div class="exam-kanji" id="exKanji"></div></div>
-      <form class="exam-answer" id="exForm"><input class="answer-input" id="exInput" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Ketik cara baca (hiragana/romaji)" aria-label="Jawaban" required><div class="answer-tools"><span> benar terdeteksi otomatis </span><button type="button" id="exSkip">Lewati</button></div></form>
+      <form class="exam-answer" id="exForm" autocomplete="off"><input class="answer-input" id="exInput" autocomplete="off" autocorrect="off" data-form-type="other" name="practice-${Math.random().toString(36).slice(2)}" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Ketik cara baca (hiragana/romaji)" aria-label="Jawaban" required><div class="answer-tools"><span> benar terdeteksi otomatis </span><button type="button" id="exSkip">Lewati</button></div></form>
       <p class="exam-feedback" id="exFeedback" role="status"></p>
       <div class="exam-live" id="exLive"></div>
       <div class="exam-mini" id="exMini"></div>

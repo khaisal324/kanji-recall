@@ -1,7 +1,559 @@
-const boardPage=document.querySelector('#leaderboard');let boardToken=0, boardMidnightTimer=null;
-function escapeBoard(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function openLeaderboard(){if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan? Progres sesi tidak akan disimpan.'))return;stop()}show('leaderboard');activateNav('leaderboard');clearTimeout(boardMidnightTimer);let token=++boardToken;if(!window.cloudUser){boardPage.innerHTML=`<button class="back" id="boardBack">← Kembali ke beranda</button><div class="card pvp-panel"><div class="eyebrow muted">PAPAN PERINGKAT</div><h2 class="pvp-title">Belajar bersama.</h2><p class="quiz-prompt">Masuk untuk melihat leaderboard dan memilih username.</p><button class="primary" id="boardLogin">Masuk / Daftar <span>↗</span></button></div>`;document.querySelector('#boardBack').onclick=boardHome;document.querySelector('#boardLogin').onclick=()=>document.querySelector('#accountOpen').click();return}boardPage.innerHTML=`<button class="back" id="boardBack">← Kembali ke beranda</button><div class="eyebrow"><span></span> BELAJAR BERSAMA <i>✦</i></div><h1>Sedikit demi sedikit,<br><em>terus bertumbuh.</em></h1><p class="subtitle">Setiap latihan berarti. Lihat kemajuan bersama komunitas.</p><div class="board-layout"><section class="card board-main"><div class="board-heading"><div><div class="eyebrow muted">HARI INI · RESET 00.00 WIB</div><h2 class="pvp-title">Leaderboard <span>✳</span></h2></div><button class="text-btn" id="boardRefresh">↻ Perbarui</button></div><p class="board-explain">Skor = jumlah jawaban benar × akurasi. Contoh: 8 benar dari 10 soal menghasilkan 8 × 80% = 6,40 poin. Hanya latihan pribadi dan PvP yang selesai hari ini (WIB) yang dihitung. Peringkat dimulai ulang setiap pukul 00.00 WIB. Peringkat 1–3 saat hari berakhir mendapat badge bertanggal.</p><div id="boardList" aria-live="polite" class="board-list">Memuat peringkat…</div><p class="board-disclaimer">Menampilkan 100 pemain teratas serta peringkatmu jika di luar 100 besar. Latihan harus tersinkron sebelum pukul 00.00 WIB untuk masuk peringkat dan badge hari itu. Skor masih dapat dimanipulasi; bukan untuk kompetisi resmi.</p></section><aside class="card board-profile"><div class="eyebrow muted">PROFIL PUBLIK</div><h2 class="pvp-title">Username kamu</h2><p class="board-explain">Hanya username dan statistik yang ditampilkan, bukan email. Kamu bisa memilih untuk tampil atau menyembunyikan diri.</p><form id="boardProfile"><label for="boardUsername">Username</label><input id="boardUsername" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required placeholder="Contoh: kanji_learner" autocomplete="nickname"><small>3–20 karakter: huruf, angka, dan garis bawah.</small><label class="board-checkbox"><input id="boardVisible" type="checkbox"> Tampilkan saya di leaderboard</label><button class="primary" type="submit">Simpan profil <span>↗</span></button></form><p id="boardMessage" class="account-message" role="status"></p><p class="board-disclaimer">Jika tidak dicentang, profil tidak muncul di peringkat dan badge tidak terlihat oleh lawan PvP. Menyimpan profil tidak mengubah akun atau email.</p><div class="badge-collection"><div class="eyebrow muted">KOLEKSI PENCAPAIAN</div><h3>Badge saya</h3><div id="myBadgeList">Memuat badge…</div></div></aside></div><div id="boardAdminSlot"></div><div id="insightsSlot"></div>`;document.querySelector('#boardBack').onclick=boardHome;document.querySelector('#boardRefresh').onclick=()=>loadBoard(token);document.querySelector('#boardProfile').onsubmit=saveBoardProfile;loadProfile(token);loadBoard(token);loadMyBadges(token);scheduleBoardMidnight(token);loadAdminPanel(token);loadInsights(token)}
+const boardPage=document.querySelector('#leaderboard');let boardToken=0, boardMidnightTimer=null, boardSelectedDay=null;
+function escapeBoard(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function wibTodayStr(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10)}
+function shiftDateStr(iso,delta){let d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
+function fmtBoardDayLabel(iso){return new Date(iso+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
+
+function openLeaderboard(){
+  if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
+  if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan? Progres sesi tidak akan disimpan.'))return;stop()}
+  show('leaderboard');activateNav('leaderboard');clearTimeout(boardMidnightTimer);
+  let token=++boardToken;boardSelectedDay=null;
+  if(!window.cloudUser){
+    boardPage.innerHTML=`<button class="back" id="boardBack">← Kembali ke beranda</button><div class="card pvp-panel"><div class="eyebrow muted">PAPAN PERINGKAT</div><h2 class="pvp-title">Belajar bersama.</h2><p class="quiz-prompt">Masuk untuk melihat leaderboard dan memilih username.</p><button class="primary" id="boardLogin">Masuk / Daftar <span>↗</span></button></div>`;
+    document.querySelector('#boardBack').onclick=boardHome;
+    document.querySelector('#boardLogin').onclick=()=>document.querySelector('#accountOpen').click();
+    return;
+  }
+  let today=wibTodayStr(),minDay=shiftDateStr(today,-90);
+  boardPage.innerHTML=`<button class="back" id="boardBack">← Kembali ke beranda</button>
+    <div class="eyebrow"><span></span> BELAJAR BERSAMA <i>✦</i></div>
+    <h1>Sedikit demi sedikit,<br><em>terus bertumbuh.</em></h1>
+    <p class="subtitle">Setiap latihan berarti. Lihat kemajuan bersama komunitas.</p>
+    <div class="board-layout">
+      <section class="card board-main">
+        <div class="board-heading">
+          <div>
+            <div class="eyebrow muted" id="boardDayEyebrow">HARI INI · RESET 00.00 WIB</div>
+            <h2 class="pvp-title">Leaderboard <span>✳</span></h2>
+          </div>
+          <button class="text-btn" id="boardRefresh">↻ Perbarui</button>
+        </div>
+        <div class="board-date-bar" role="region" aria-label="Pilih tanggal peringkat">
+          <button type="button" class="board-day-chip active" id="boardBtnToday">Hari ini</button>
+          <button type="button" class="board-day-chip" id="boardBtnYesterday">Kemarin</button>
+          <div class="board-date-nav">
+            <button type="button" class="board-day-step" id="boardPrevDay" aria-label="Tanggal sebelumnya">‹</button>
+            <input type="date" id="boardDateInput" value="${today}" min="${minDay}" max="${today}" aria-label="Pilih tanggal leaderboard">
+            <button type="button" class="board-day-step" id="boardNextDay" aria-label="Tanggal berikutnya" disabled>›</button>
+          </div>
+        </div>
+        <p class="board-explain" id="boardExplain">Skor = jumlah jawaban benar × akurasi. Contoh: 8 benar dari 10 soal menghasilkan 8 × 80% = 6,40 poin. Hanya latihan pribadi dan PvP yang selesai hari ini (WIB) yang dihitung. Peringkat dimulai ulang setiap pukul 00.00 WIB. Peringkat 1–3 saat hari berakhir mendapat badge bertanggal.</p>
+        <div id="boardList" aria-live="polite" class="board-list">Memuat peringkat…</div>
+        <p class="board-disclaimer">Menampilkan 100 pemain teratas serta peringkatmu jika di luar 100 besar. Latihan harus tersinkron sebelum pukul 00.00 WIB untuk masuk peringkat dan badge hari itu. Skor masih dapat dimanipulasi; bukan untuk kompetisi resmi.</p>
+      </section>
+      <aside class="card board-profile">
+        <div class="eyebrow muted">PROFIL PUBLIK</div>
+        <h2 class="pvp-title">Username &amp; Nama</h2>
+        <p class="board-explain">Hanya username dan statistik yang ditampilkan di leaderboard publik, bukan email atau nama asli.</p>
+        <form id="boardProfile">
+          <label for="boardUsername">Username</label>
+          <input id="boardUsername" type="text" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}" required placeholder="Contoh: kanji_learner" autocomplete="nickname">
+          <small>3–20 karakter: huruf, angka, dan garis bawah.</small>
+          <label for="boardFullName">Nama asli <span class="muted">(untuk rapor guru)</span></label>
+          <input id="boardFullName" type="text" maxlength="60" placeholder="Contoh: Budi Santoso" autocomplete="name">
+          <small>Hanya tampil di rapor guru grup belajarmu, bukan di papan peringkat publik.</small>
+          <label class="board-checkbox"><input id="boardVisible" type="checkbox"> Tampilkan saya di leaderboard</label>
+          <button class="primary" type="submit">Simpan profil <span>↗</span></button>
+        </form>
+        <p id="boardMessage" class="account-message" role="status"></p>
+        <p class="board-disclaimer">Jika tidak dicentang, profil tidak muncul di peringkat dan badge tidak terlihat oleh lawan PvP. Menyimpan profil tidak mengubah akun atau email.</p>
+        <div class="badge-collection"><div class="eyebrow muted">KOLEKSI PENCAPAIAN</div><h3>Badge saya</h3><div id="myBadgeList">Memuat badge…</div></div>
+      </aside>
+    </div>
+    <div id="teacherSlot"></div>
+    <div id="boardAdminSlot"></div>
+    <div id="insightsSlot"></div>`;
+
+  document.querySelector('#boardBack').onclick=boardHome;
+  document.querySelector('#boardRefresh').onclick=()=>loadBoard(token,boardSelectedDay);
+  document.querySelector('#boardProfile').onsubmit=saveBoardProfile;
+  wireBoardDateControls(token);
+  loadProfile(token);
+  loadBoard(token,null);
+  loadMyBadges(token);
+  scheduleBoardMidnight(token);
+  loadTeacherPanel(token);
+  loadAdminPanel(token);
+  loadInsights(token);
+}
+
+function wireBoardDateControls(token){
+  let btnToday=document.querySelector('#boardBtnToday');
+  let btnYest=document.querySelector('#boardBtnYesterday');
+  let btnPrev=document.querySelector('#boardPrevDay');
+  let btnNext=document.querySelector('#boardNextDay');
+  let input=document.querySelector('#boardDateInput');
+  if(!input)return;
+  function selectDay(dayStr){
+    let today=wibTodayStr(),minDay=shiftDateStr(today,-90);
+    input.max=today;input.min=minDay;
+    if(!dayStr||dayStr>=today){boardSelectedDay=null;input.value=today}
+    else{
+      if(dayStr<minDay)dayStr=minDay;
+      boardSelectedDay=dayStr;input.value=dayStr;
+    }
+    let yest=shiftDateStr(today,-1);
+    btnToday.classList.toggle('active',!boardSelectedDay);
+    btnYest.classList.toggle('active',boardSelectedDay===yest);
+    btnNext.disabled=!boardSelectedDay;
+    btnPrev.disabled=(boardSelectedDay||today)<=minDay;
+    loadBoard(token,boardSelectedDay);
+  }
+  btnToday.onclick=()=>selectDay(null);
+  btnYest.onclick=()=>selectDay(shiftDateStr(wibTodayStr(),-1));
+  btnPrev.onclick=()=>selectDay(shiftDateStr(boardSelectedDay||wibTodayStr(),-1));
+  btnNext.onclick=()=>selectDay(shiftDateStr(boardSelectedDay||wibTodayStr(),1));
+  input.onchange=()=>{if(input.value)selectDay(input.value)};
+}
+
 function fmtSec(v){if(v==null)return '—';v=Math.round(v);if(v<90)return v+' dtk';let m=Math.round(v/60);return m<90?m+' mnt':(m/60).toFixed(1)+' jam'}
+function fmtDurLong(v){if(v==null||isNaN(v))return '—';v=Math.max(0,Math.round(v));if(v<60)return v+' dtk';let m=Math.floor(v/60),s=v%60;if(m<60)return m+' mnt'+(s?' '+s+' dtk':'');let h=Math.floor(m/60),rm=m%60;return h+' jam'+(rm?' '+rm+' mnt':'')}
+function fmtWibDateTime(iso){if(!iso)return '—';let d=new Date(iso);return isNaN(d)?'—':d.toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})}
+function fmtWibTime(iso){if(!iso)return '—';let d=new Date(iso);return isNaN(d)?'—':d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Jakarta'})}
+
+let teacherXlsxLoading=null;
+function loadTeacherXlsx(){
+  if(window.XLSX)return Promise.resolve();
+  if(teacherXlsxLoading)return teacherXlsxLoading;
+  teacherXlsxLoading=new Promise((ok,bad)=>{
+    let sc=document.createElement('script');
+    sc.src='xlsx.min.js?v=43';
+    sc.onload=ok;
+    sc.onerror=()=>{teacherXlsxLoading=null;bad(new Error('Pustaka Excel gagal dimuat'))};
+    document.head.append(sc);
+  });
+  return teacherXlsxLoading;
+}
+
+function fmtTimerLabel(mode,val,endedByTotal){
+  if(!mode)return '—';
+  let base=mode==='question'?('Per soal '+(val||0)+' dtk'):mode==='total'?('Total '+fmtDurLong(val||0)):mode==='none'?'Tanpa timer':mode;
+  return endedByTotal?base+' (habis)':base;
+}
+function fmtMateriLabel(days,cats){
+  const catNames={verb:'Kata kerja',iadj:'Sifat-i',naadj:'Sifat-na'};
+  if(Array.isArray(cats)&&cats.length)return cats.map(c=>catNames[c]||c).join(', ');
+  if(Array.isArray(days)&&days.length){
+    let sorted=[...days].map(Number).filter(n=>!isNaN(n)).sort((a,b)=>a-b);
+    if(sorted.length<=5)return 'Day '+sorted.join(', ');
+    return 'Day '+sorted[0]+'–'+sorted[sorted.length-1]+' ('+sorted.length+' hari)';
+  }
+  return '—';
+}
+
+async function loadTeacherPanel(token){
+  let slot=document.querySelector('#teacherSlot');if(!slot)return;
+  try{
+    let {data,error}=await client.rpc('kanji_teacher_groups');if(error)throw error;
+    if(token!==boardToken||!slot.isConnected)return;
+    if(!data||!data.is_teacher){slot.innerHTML='';return}
+    let groups=Array.isArray(data.groups)?data.groups:[];
+    if(!groups.length){
+      slot.innerHTML=`<section class="card board-admin teacher-panel"><div class="board-admin-head"><div><div class="eyebrow muted">KHUSUS GURU</div><h2 class="pvp-title">Rapor Siswa <span>✳</span></h2></div><span class="board-admin-tag">Guru</span></div><p class="board-explain">Akun Anda memiliki akses guru, tetapi belum menjadi ketua/admin di Grup Belajar mana pun. Buka menu <b>Grup belajar</b> untuk membuat atau mengelola grup kelas.</p></section>`;
+      return;
+    }
+    let state={groupId:groups[0].id,days:14,mode:'all',materi:'all',search:'',tab:'students',studentFilter:'',report:null};
+    slot.innerHTML=`<section class="card board-admin teacher-panel">
+      <div class="board-admin-head">
+        <div>
+          <div class="eyebrow muted">KHUSUS GURU · PENGGANTI SCREENSHOT</div>
+          <h2 class="pvp-title">Rapor Aktivitas Siswa <span>✳</span></h2>
+        </div>
+        <span class="board-admin-tag">Guru</span>
+      </div>
+      <p class="board-explain">Pilih <b>Materi (Day)</b> yang ditugaskan untuk otomatis melihat <b>attempt nilai tertinggi</b> tiap siswa beserta durasi, format timer, timeout, dan waktu tercatat di server. Nama memprioritaskan <b>Nama asli</b> profil siswa.</p>
+      <div class="teacher-controls">
+        <label><span>Grup kelas</span><select id="tGroup">${groups.map(g=>`<option value="${escapeBoard(g.id)}">${escapeBoard(g.name)} (${Number(g.member_count)} anggota)</option>`).join('')}</select></label>
+        <label><span>Rentang</span><select id="tDays"><option value="1">Hari ini (24 jam)</option><option value="7">7 hari terakhir</option><option value="14" selected>14 hari terakhir</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option></select></label>
+        <label><span>Jenis</span><select id="tMode"><option value="all">Semua (Kanji &amp; Kotoba)</option><option value="kanji">Kanji saja</option><option value="vocabulary">Kotoba saja</option></select></label>
+        <label><span>Materi (Day)</span><select id="tMateri"><option value="all">Semua materi</option></select></label>
+        <label><span>Cari siswa</span><input type="search" id="tSearch" placeholder="Ketik nama siswa…" autocomplete="off"></label>
+      </div>
+      <div class="teacher-bar">
+        <div class="teacher-tabs" role="tablist">
+          <button type="button" class="board-day-chip active" id="tTabStudents" role="tab" aria-selected="true">Rapor Nilai Tertinggi</button>
+          <button type="button" class="board-day-chip" id="tTabSessions" role="tab" aria-selected="false">Detail Sesi</button>
+        </div>
+        <div class="teacher-actions">
+          <button type="button" class="text-btn" id="tReload">↻ Muat ulang</button>
+          <button type="button" class="secondary" id="tExport">⬇ Unduh Excel (.xlsx)</button>
+        </div>
+      </div>
+      <div id="tFilterChip" class="teacher-filter-chip hidden"></div>
+      <div id="tBody" class="teacher-body" aria-live="polite">Memuat rapor siswa…</div>
+    </section>`;
+
+    const bodyEl=slot.querySelector('#tBody');
+    const chipEl=slot.querySelector('#tFilterChip');
+    const materiEl=slot.querySelector('#tMateri');
+
+    function sessionMateriKey(s){
+      if(Array.isArray(s.categories)&&s.categories.length)return 'cat:'+[...s.categories].sort().join(',');
+      if(Array.isArray(s.days)&&s.days.length){
+        let sorted=[...new Set(s.days.map(Number).filter(n=>!isNaN(n)))].sort((a,b)=>a-b);
+        if(sorted.length===1)return 'day:'+sorted[0];
+        if(sorted.length>1)return 'combo:'+sorted.join(',');
+      }
+      return '';
+    }
+    function materiKeyLabel(key){
+      if(!key||key==='all')return 'Semua materi';
+      if(key.startsWith('day:'))return 'Day '+key.slice(4);
+      if(key.startsWith('cat:')){
+        const catNames={verb:'Kata kerja',iadj:'Sifat-i',naadj:'Sifat-na'};
+        return key.slice(4).split(',').map(c=>catNames[c]||c).join(', ');
+      }
+      if(key.startsWith('combo:')){
+        let arr=key.slice(6).split(',').map(Number);
+        return fmtMateriLabel(arr,null);
+      }
+      return key;
+    }
+    function populateMateriOptions(){
+      let sessions=(state.report&&state.report.sessions)||[];
+      let counts=new Map();
+      let combos=new Set();
+      let cats=new Set();
+      for(let s of sessions){
+        if(state.mode!=='all'&&s.mode!==state.mode)continue;
+        let k=sessionMateriKey(s);
+        if(!k)continue;
+        counts.set(k,(counts.get(k)||0)+1);
+        if(k.startsWith('combo:'))combos.add(k);
+        else if(k.startsWith('cat:'))cats.add(k);
+      }
+      let opts=['<option value="all">Semua materi</option>'];
+      let dayOpts=[];
+      for(let d=1;d<=28;d++){
+        let k='day:'+d,n=counts.get(k)||0;
+        dayOpts.push(`<option value="${k}">Day ${d}${n?' ('+n+' sesi)':''}</option>`);
+      }
+      opts.push('<optgroup label="Per Day (khusus 1 Day)">'+dayOpts.join('')+'</optgroup>');
+      if(cats.size){
+        let catOpts=[...cats].sort().map(k=>`<option value="${escapeBoard(k)}">${escapeBoard(materiKeyLabel(k))} (${counts.get(k)} sesi)</option>`);
+        opts.push('<optgroup label="Kategori Kanji">'+catOpts.join('')+'</optgroup>');
+      }
+      if(combos.size){
+        let comboOpts=[...combos].sort((a,b)=>(counts.get(b)||0)-(counts.get(a)||0)).map(k=>`<option value="${escapeBoard(k)}">${escapeBoard(materiKeyLabel(k))} (${counts.get(k)} sesi)</option>`);
+        opts.push('<optgroup label="Gabungan hari (tercatat)">'+comboOpts.join('')+'</optgroup>');
+      }
+      materiEl.innerHTML=opts.join('');
+      if([...materiEl.options].some(o=>o.value===state.materi))materiEl.value=state.materi;
+      else{state.materi='all';materiEl.value='all'}
+    }
+    function matchesMateri(s){
+      if(!state.materi||state.materi==='all')return true;
+      return sessionMateriKey(s)===state.materi;
+    }
+
+    function filteredSessions(){
+      if(!state.report)return [];
+      let q=state.search.trim().toLowerCase();
+      return (state.report.sessions||[]).filter(s=>{
+        if(state.mode!=='all'&&s.mode!==state.mode)return false;
+        if(!matchesMateri(s))return false;
+        if(state.studentFilter&&s.user_id!==state.studentFilter)return false;
+        if(q&&!(String(s.display_name||'').toLowerCase().includes(q)||String(s.username||'').toLowerCase().includes(q)))return false;
+        return true;
+      });
+    }
+    function filteredStudents(){
+      if(!state.report)return [];
+      let q=state.search.trim().toLowerCase();
+      return (state.report.students||[]).filter(s=>{
+        if(q&&!(String(s.display_name||'').toLowerCase().includes(q)||String(s.username||'').toLowerCase().includes(q)))return false;
+        return true;
+      });
+    }
+
+    function isCasualSession(s){
+      if(!s)return false;
+      if(s.mood==='casual')return true;
+      if(s.mood==='serious')return false;
+      if(Array.isArray(s.days)&&s.days.length===1&&!(Array.isArray(s.categories)&&s.categories.length)){
+        let d=Number(s.days[0]);
+        let expected=s.mode==='vocabulary'
+          ?((typeof VOCAB_DAY_COUNTS!=='undefined'&&VOCAB_DAY_COUNTS[d])||0)
+          :((typeof DATA!=='undefined')?DATA.filter(x=>x.day===d).length:0);
+        if(expected>0&&Number(s.total)<expected*0.75)return true;
+      }
+      return false;
+    }
+    function isBetterSession(cand,cur){
+      if(!cur)return true;
+      // Mode Serius (100% soal) selalu diprioritaskan di atas mode Santai (50% soal)
+      let cas1=isCasualSession(cand),cas2=isCasualSession(cur);
+      if(cas1!==cas2)return !cas1;
+      let a1=Number(cand.accuracy)||0,a2=Number(cur.accuracy)||0;
+      if(a1!==a2)return a1>a2;
+      let c1=Number(cand.correct)||0,c2=Number(cur.correct)||0;
+      if(c1!==c2)return c1>c2;
+      let t1=Number(cand.total)||0,t2=Number(cur.total)||0;
+      if(t1!==t2)return t1>t2;
+      return (Date.parse(cand.completed_at)||0)>(Date.parse(cur.completed_at)||0);
+    }
+    function computeBestSessions(){
+      let byUser=new Map();
+      let sessions=(state.report&&state.report.sessions)||[];
+      for(let s of sessions){
+        if(!(Number(s.total)>0))continue;
+        if(!matchesMateri(s))continue;
+        let mode=s.mode==='vocabulary'?'vocabulary':'kanji';
+        let entry=byUser.get(s.user_id);
+        if(!entry){entry={kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};byUser.set(s.user_id,entry)}
+        if(mode==='vocabulary')entry.vocabCount++;else entry.kanjiCount++;
+        if(isBetterSession(s,entry[mode]))entry[mode]=s;
+      }
+      let abandoned=(state.report&&state.report.abandoned)||[];
+      for(let a of abandoned){
+        if(!matchesMateri(a))continue;
+        let mode=a.mode==='vocabulary'?'vocabulary':'kanji';
+        let entry=byUser.get(a.user_id);
+        if(!entry){entry={kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};byUser.set(a.user_id,entry)}
+        if(mode==='vocabulary')entry.vocabBatal++;else entry.kanjiBatal++;
+      }
+      let bestSet=new Set();
+      for(let entry of byUser.values()){
+        if(entry.kanji)bestSet.add(entry.kanji);
+        if(entry.vocabulary)bestSet.add(entry.vocabulary);
+      }
+      return {byUser,bestSet};
+    }
+    function fmtBestCell(best,attemptCount,batalCount,fallbackTotal,fallbackAcc,isFilteredMateri){
+      let batalTag=batalCount>0?(' · '+batalCount+'x batal'):'';
+      if(!best){
+        if(!isFilteredMateri&&fallbackTotal>0)return `<b>${Number(fallbackAcc).toFixed(0)}%</b> <small class="t-sub">${fallbackTotal} sesi (di luar 500 terbaru)${batalTag}</small>`;
+        if(batalCount>0)return `<span class="muted">—</span><small class="t-sub warn">${batalCount}x batal (belum selesai)</small>`;
+        return '<span class="muted">—</span>';
+      }
+      let parts=[];
+      if(best.duration_s!=null)parts.push(fmtDurLong(best.duration_s));
+      let tLbl=fmtTimerLabel(best.timer_mode,best.timer_val,best.ended_by_total);
+      if(tLbl!=='—')parts.push(tLbl);
+      if(Number(best.timeouts)>0)parts.push(Number(best.timeouts)+' timeout');
+      parts.push(fmtWibDateTime(best.completed_at));
+      let shownCount=isFilteredMateri?attemptCount:(fallbackTotal||attemptCount);
+      if(shownCount>1)parts.push('terbaik dr '+shownCount+'x');
+      if(batalCount>0)parts.push(batalCount+'x batal');
+      let materi=fmtMateriLabel(best.days,best.categories);
+      let materiTag=(!isFilteredMateri&&materi!=='—')?' · '+escapeBoard(materi):'';
+      let casualTag=isCasualSession(best)?' <span class="t-casual-pill">Santai</span>':'';
+      return `<b>${Number(best.accuracy).toFixed(0)}%</b> <small>(${Number(best.correct)}/${Number(best.total)}${materiTag})</small>${casualTag}<small class="t-sub">${escapeBoard(parts.join(' · '))}</small>`;
+    }
+
+    function renderTeacherBody(){
+      if(!state.report){bodyEl.textContent='Belum ada data rapor.';return}
+      let tabStudents=slot.querySelector('#tTabStudents');
+      let tabSessions=slot.querySelector('#tTabSessions');
+      tabStudents.classList.toggle('active',state.tab==='students');
+      tabStudents.setAttribute('aria-selected',String(state.tab==='students'));
+      tabSessions.classList.toggle('active',state.tab==='sessions');
+      tabSessions.setAttribute('aria-selected',String(state.tab==='sessions'));
+      let {byUser,bestSet}=computeBestSessions();
+      let isFilteredMateri=state.materi&&state.materi!=='all';
+      let materiName=materiKeyLabel(state.materi);
+
+      if(state.studentFilter){
+        let st=(state.report.students||[]).find(x=>x.user_id===state.studentFilter);
+        chipEl.classList.remove('hidden');
+        chipEl.innerHTML=`Menampilkan sesi milik: <b>${escapeBoard(st?st.display_name:'Siswa')}</b>${isFilteredMateri?' · <b>'+escapeBoard(materiName)+'</b>':''} <button type="button" class="text-btn" id="tClearStudent">Tampilkan semua ✕</button>`;
+        chipEl.querySelector('#tClearStudent').onclick=()=>{state.studentFilter='';renderTeacherBody()};
+      }else{chipEl.classList.add('hidden');chipEl.innerHTML=''}
+
+      if(state.tab==='students'){
+        let list=filteredStudents();
+        if(!list.length){bodyEl.innerHTML='<p class="hint">Tidak ada siswa yang cocok.</p>';return}
+        let doneCount=list.filter(s=>{
+          let b=byUser.get(s.user_id);
+          if(state.mode==='kanji')return !!(b&&b.kanji);
+          if(state.mode==='vocabulary')return !!(b&&b.vocabulary);
+          return isFilteredMateri?!!(b&&(b.kanji||b.vocabulary)):(s.kanji_sessions+s.vocab_sessions)>0;
+        }).length;
+        let materiNote=isFilteredMateri?` untuk <b>${escapeBoard(materiName)}</b>`:'';
+        if(state.mode==='all'){
+          bodyEl.innerHTML=`<p class="hint">${doneCount} dari ${list.length} anggota sudah mengerjakan${materiNote} dalam ${state.days} hari terakhir. Nilai yang tampil adalah <b>attempt tertinggi</b> tiap siswa. Klik nama siswa untuk melihat semua attempt-nya.</p>
+            <div class="board-table-wrap"><table class="board-table teacher-table">
+              <thead><tr><th>NAMA SISWA</th><th>NILAI TERTINGGI KANJI${isFilteredMateri?' ('+escapeBoard(materiName).toUpperCase()+')':''}</th><th>NILAI TERTINGGI KOTOBA${isFilteredMateri?' ('+escapeBoard(materiName).toUpperCase()+')':''}</th><th>AKTIVITAS TERAKHIR</th></tr></thead>
+              <tbody>${list.map(s=>{
+                let sub=s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:(!s.full_name?`<small class="t-sub warn">Belum isi nama asli</small>`:'');
+                let b=byUser.get(s.user_id)||{kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};
+                return `<tr>
+                  <td><button type="button" class="t-name-btn" data-tuser="${escapeBoard(s.user_id)}">${escapeBoard(s.display_name)}</button>${sub}</td>
+                  <td>${fmtBestCell(b.kanji,b.kanjiCount,b.kanjiBatal,s.kanji_sessions,s.kanji_accuracy,isFilteredMateri)}</td>
+                  <td>${fmtBestCell(b.vocabulary,b.vocabCount,b.vocabBatal,s.vocab_sessions,s.vocab_accuracy,isFilteredMateri)}</td>
+                  <td>${fmtWibDateTime(s.last_activity)}</td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table></div>`;
+        }else{
+          let isV=state.mode==='vocabulary';
+          let label=isV?'Kotoba':'Kanji';
+          bodyEl.innerHTML=`<p class="hint">${doneCount} dari ${list.length} anggota sudah mengerjakan <b>${label}${isFilteredMateri?' · '+escapeBoard(materiName):''}</b> dalam ${state.days} hari terakhir. Menampilkan <b>attempt tertinggi</b> tiap siswa.</p>
+            <div class="board-table-wrap"><table class="board-table teacher-table">
+              <thead><tr><th>NAMA SISWA</th><th>NILAI TERTINGGI</th><th>MATERI</th><th>DURASI</th><th>TIMER</th><th>TIMEOUT</th><th>WAKTU SELESAI (WIB)</th><th>ATTEMPT</th></tr></thead>
+              <tbody>${list.map(s=>{
+                let sub=s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:(!s.full_name?`<small class="t-sub warn">Belum isi nama asli</small>`:'');
+                let entry=byUser.get(s.user_id)||{kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};
+                let b=entry[isV?'vocabulary':'kanji'];
+                let attCount=isFilteredMateri?(isV?entry.vocabCount:entry.kanjiCount):(isV?s.vocab_sessions:s.kanji_sessions);
+                let batalCount=isV?entry.vocabBatal:entry.kanjiBatal;
+                let batalSub=batalCount>0?`<small class="t-sub warn">${batalCount}x batal</small>`:'';
+                if(!b){
+                  return `<tr>
+                    <td><button type="button" class="t-name-btn" data-tuser="${escapeBoard(s.user_id)}">${escapeBoard(s.display_name)}</button>${sub}</td>
+                    <td colspan="6"><span class="muted">${(!isFilteredMateri&&attCount>0)?'Data di luar 500 sesi terbaru':'Belum mengerjakan '+label+(isFilteredMateri?' '+escapeBoard(materiName):'')}</span></td>
+                    <td>${attCount||0}${batalSub}</td>
+                  </tr>`;
+                }
+                let pace=(b.duration_s!=null&&b.total>0)?`<small class="t-sub">${(b.duration_s/b.total).toFixed(1)} dtk/soal</small>`:'';
+                let casualTag=isCasualSession(b)?' <span class="t-casual-pill">Santai</span>':'';
+                return `<tr>
+                  <td><button type="button" class="t-name-btn" data-tuser="${escapeBoard(s.user_id)}">${escapeBoard(s.display_name)}</button>${sub}</td>
+                  <td><strong>${Number(b.accuracy).toFixed(0)}%</strong> <small>(${Number(b.correct)}/${Number(b.total)})</small>${casualTag}</td>
+                  <td>${escapeBoard(fmtMateriLabel(b.days,b.categories))}</td>
+                  <td>${fmtDurLong(b.duration_s)}${pace}</td>
+                  <td>${escapeBoard(fmtTimerLabel(b.timer_mode,b.timer_val,b.ended_by_total))}</td>
+                  <td>${Number(b.timeouts)||0}</td>
+                  <td>${fmtWibDateTime(b.completed_at)}</td>
+                  <td>${attCount||1}x${batalSub}</td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table></div>`;
+        }
+        bodyEl.querySelectorAll('[data-tuser]').forEach(b=>b.onclick=()=>{state.studentFilter=b.dataset.tuser;state.tab='sessions';renderTeacherBody()});
+      }else{
+        let sess=filteredSessions();
+        if(!sess.length){bodyEl.innerHTML='<p class="hint">Belum ada sesi latihan pada filter ini.</p>';return}
+        bodyEl.innerHTML=`<p class="hint">Menampilkan ${sess.length} attempt${isFilteredMateri?' untuk <b>'+escapeBoard(materiName)+'</b>':''}. Sesi bertanda <b>★ Tertinggi</b> adalah nilai yang otomatis masuk ke rapor siswa.</p>
+          <div class="board-table-wrap"><table class="board-table teacher-table">
+            <thead><tr><th>WAKTU (WIB)</th><th>NAMA SISWA</th><th>JENIS</th><th>MATERI</th><th>NILAI</th><th>DURASI</th><th>TIMER</th><th>TIMEOUT</th><th>SERVER</th></tr></thead>
+            <tbody>${sess.map(s=>{
+              let pace=(s.duration_s!=null&&s.total>0)?`<small class="t-sub">${(s.duration_s/s.total).toFixed(1)} dtk/soal</small>`:'';
+              let startNote=s.started_at?`<small class="t-sub">Mulai ${fmtWibTime(s.started_at)}</small>`:'';
+              let modePill=s.mode==='vocabulary'?'<span class="mode-pill vocab">Kotoba</span>':'<span class="mode-pill kanji">Kanji</span>';
+              let bestTag=bestSet.has(s)?' <span class="t-best-pill">★ Tertinggi</span>':'';
+              let casualTag=isCasualSession(s)?' <span class="t-casual-pill">Santai</span>':'';
+              return `<tr>
+                <td><b>${fmtWibDateTime(s.completed_at)}</b>${startNote}</td>
+                <td><b>${escapeBoard(s.display_name)}</b>${s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:''}</td>
+                <td>${modePill}</td>
+                <td>${escapeBoard(fmtMateriLabel(s.days,s.categories))}</td>
+                <td><strong>${Number(s.correct)}/${Number(s.total)}</strong> <small>(${Number(s.accuracy).toFixed(0)}%)</small>${bestTag}${casualTag}</td>
+                <td>${fmtDurLong(s.duration_s)}${pace}</td>
+                <td>${escapeBoard(fmtTimerLabel(s.timer_mode,s.timer_val,s.ended_by_total))}</td>
+                <td>${Number(s.timeouts)||0}</td>
+                <td><small>${fmtWibDateTime(s.received_at)}</small></td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table></div>`;
+      }
+    }
+
+    async function fetchTeacherReport(){
+      bodyEl.textContent='Memuat rapor siswa…';
+      try{
+        let {data:rep,error:err}=await client.rpc('kanji_teacher_report',{p_group:state.groupId,p_days:state.days});
+        if(err)throw err;
+        if(token!==boardToken||!slot.isConnected)return;
+        state.report=rep;
+        populateMateriOptions();
+        renderTeacherBody();
+      }catch(e){
+        if(token===boardToken&&slot.isConnected)bodyEl.innerHTML=`<p class="pvp-error">Gagal memuat rapor: ${escapeBoard(e.message)}</p>`;
+      }
+    }
+
+    function exportTeacherExcel(){
+      if(!state.report){alert('Data rapor belum dimuat.');return}
+      let gName=String(state.report.group?.name||'grup').replace(/[^A-Za-z0-9_-]+/g,'-').slice(0,30);
+      let isFilteredMateri=state.materi&&state.materi!=='all';
+      let mTag=isFilteredMateri?('-'+String(materiKeyLabel(state.materi)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')):'';
+      let dateTag=wibTodayStr();
+      let {byUser,bestSet}=computeBestSessions();
+      let stuRows=filteredStudents().map(s=>{
+        let b=byUser.get(s.user_id)||{kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};
+        let bk=b.kanji,bv=b.vocabulary;
+        let row={'Nama Siswa':s.display_name,'Username':s.username||''};
+        if(isFilteredMateri)row['Filter Materi']=materiKeyLabel(state.materi);
+        if(state.mode!=='vocabulary'){
+          Object.assign(row,{
+            'Kanji Nilai Tertinggi (%)':bk?Number(bk.accuracy)||0:'',
+            'Kanji Benar':bk?Number(bk.correct)||0:'',
+            'Kanji Total Soal':bk?Number(bk.total)||0:'',
+            'Kanji Materi':bk?fmtMateriLabel(bk.days,bk.categories):'',
+            'Kanji Durasi (dtk)':bk&&bk.duration_s!=null?bk.duration_s:'',
+            'Kanji Format Timer':bk?fmtTimerLabel(bk.timer_mode,bk.timer_val,bk.ended_by_total):'',
+            'Kanji Timeout':bk?Number(bk.timeouts)||0:'',
+            'Kanji Waktu Selesai (WIB)':bk?fmtWibDateTime(bk.completed_at):'',
+            'Attempt Kanji':isFilteredMateri?b.kanjiCount:s.kanji_sessions,
+            'Batal Kanji':b.kanjiBatal||0
+          });
+        }
+        if(state.mode!=='kanji'){
+          Object.assign(row,{
+            'Kotoba Nilai Tertinggi (%)':bv?Number(bv.accuracy)||0:'',
+            'Kotoba Benar':bv?Number(bv.correct)||0:'',
+            'Kotoba Total Soal':bv?Number(bv.total)||0:'',
+            'Kotoba Materi':bv?fmtMateriLabel(bv.days,bv.categories):'',
+            'Kotoba Durasi (dtk)':bv&&bv.duration_s!=null?bv.duration_s:'',
+            'Kotoba Format Timer':bv?fmtTimerLabel(bv.timer_mode,bv.timer_val,bv.ended_by_total):'',
+            'Kotoba Timeout':bv?Number(bv.timeouts)||0:'',
+            'Kotoba Waktu Selesai (WIB)':bv?fmtWibDateTime(bv.completed_at):'',
+            'Attempt Kotoba':isFilteredMateri?b.vocabCount:s.vocab_sessions,
+            'Batal Kotoba':b.vocabBatal||0
+          });
+        }
+        row['Aktivitas Terakhir (WIB)']=fmtWibDateTime(s.last_activity);
+        return row;
+      });
+      let sesRows=filteredSessions().map(s=>({
+        'Selesai (WIB)':fmtWibDateTime(s.completed_at),
+        'Mulai (WIB)':s.started_at?fmtWibTime(s.started_at):'—',
+        'Nama Siswa':s.display_name,
+        'Username':s.username||'',
+        'Jenis':s.mode==='vocabulary'?'Kotoba':'Kanji',
+        'Status':bestSet.has(s)?'Nilai Tertinggi':'',
+        'Materi':fmtMateriLabel(s.days,s.categories),
+        'Benar':Number(s.correct)||0,
+        'Total Soal':Number(s.total)||0,
+        'Nilai (%)':Number(s.accuracy)||0,
+        'Durasi (dtk)':s.duration_s!=null?s.duration_s:'',
+        'Format Timer':fmtTimerLabel(s.timer_mode,s.timer_val,s.ended_by_total),
+        'Timeout':Number(s.timeouts)||0,
+        'Tercatat Server (WIB)':fmtWibDateTime(s.received_at)
+      }));
+      loadTeacherXlsx().then(()=>{
+        if(!window.XLSX)throw new Error('no xlsx');
+        let wb=XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(stuRows.length?stuRows:[{'Info':'Belum ada data'}]),'Rapor Nilai Tertinggi');
+        XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(sesRows.length?sesRows:[{'Info':'Belum ada sesi'}]),'Detail Sesi');
+        XLSX.writeFile(wb,`rapor-${gName}${mTag}-${dateTag}.xlsx`);
+      }).catch(()=>{
+        // Fallback CSV jika pustaka Excel gagal dimuat
+        let rows=stuRows.length?stuRows:sesRows;
+        if(!rows.length){alert('Tidak ada data untuk diunduh.');return}
+        let cols=Object.keys(rows[0]);
+        let csv=[cols.join(',')].concat(rows.map(r=>cols.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n');
+        let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
+        let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`rapor-${gName}${mTag}-${dateTag}.csv`;a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+      });
+    }
+
+    slot.querySelector('#tGroup').onchange=e=>{state.groupId=e.target.value;state.studentFilter='';fetchTeacherReport()};
+    slot.querySelector('#tDays').onchange=e=>{state.days=+e.target.value||14;fetchTeacherReport()};
+    slot.querySelector('#tMode').onchange=e=>{state.mode=e.target.value;populateMateriOptions();renderTeacherBody()};
+    materiEl.onchange=e=>{state.materi=e.target.value;renderTeacherBody()};
+    slot.querySelector('#tSearch').oninput=e=>{state.search=e.target.value;renderTeacherBody()};
+    slot.querySelector('#tTabStudents').onclick=()=>{state.tab='students';renderTeacherBody()};
+    slot.querySelector('#tTabSessions').onclick=()=>{state.tab='sessions';renderTeacherBody()};
+    slot.querySelector('#tReload').onclick=fetchTeacherReport;
+    slot.querySelector('#tExport').onclick=exportTeacherExcel;
+    fetchTeacherReport();
+  }catch(e){if(token===boardToken&&slot.isConnected)slot.innerHTML=''}
+}
+
 async function loadInsights(token){
   let slot=document.querySelector('#insightsSlot');if(!slot)return;
   try{
@@ -46,6 +598,7 @@ async function loadInsights(token){
     </section>`;
   }catch(e){if(token===boardToken&&slot.isConnected)slot.innerHTML=''}
 }
+
 function boardClock(iso){let d=new Date(iso);return isNaN(d)?'—':d.toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})}
 async function loadAdminPanel(token){
   let slot=document.querySelector('#boardAdminSlot');if(!slot)return;
@@ -69,19 +622,76 @@ async function loadAdminPanel(token){
         rep.className='board-admin-report ok';
         rep.textContent='Papan direset pukul '+boardClock(res.reset_at)+'.'+(rooms?' '+res.rooms_cancelled+' ruang tanding, '+res.exams_closed+' ujian, '+res.duels_closed+' duel, '+res.groups_cancelled+' grup, '+res.points_cancelled+' poin dinonaktifkan.':'');
         document.querySelector('#boardAdminMeta').textContent='Reset terakhir: '+boardClock(res.reset_at);
-        loadBoard(token);loadMyBadges(token);
+        loadBoard(token,boardSelectedDay);loadMyBadges(token);
       }catch(e){rep.className='board-admin-report error';rep.textContent='Gagal reset: '+e.message}
       finally{btn.disabled=false;btn.textContent=old}
     };
   }catch(e){if(token===boardToken&&slot.isConnected)slot.textContent=''}
 }
 function boardHome(){clearTimeout(boardMidnightTimer);boardToken++;show('setup');activateNav('home')}
-async function loadProfile(token){try{let {data,error}=await client.rpc('kanji_profile_get');if(error)throw error;if(token!==boardToken||!document.querySelector('#boardUsername'))return;if(data){document.querySelector('#boardUsername').value=data.username;document.querySelector('#boardVisible').checked=data.visible}}catch(e){let x=document.querySelector('#boardMessage');if(x&&token===boardToken){x.classList.add('error');x.textContent='Gagal memuat profil: '+e.message}}}
-async function saveBoardProfile(e){e.preventDefault();let form=e.currentTarget,button=form.querySelector('button'),message=document.querySelector('#boardMessage');button.disabled=true;message.classList.remove('error');message.textContent='Menyimpan…';try{let {data,error}=await client.rpc('kanji_profile_set',{p_username:document.querySelector('#boardUsername').value.trim(),p_visible:document.querySelector('#boardVisible').checked});if(error)throw error;if(!form.isConnected)return;message.textContent=data.visible?'Profil tersimpan dan tampil di leaderboard setelah memiliki soal yang tercatat.':'Profil tersimpan dan disembunyikan dari leaderboard.';loadBoard(boardToken);window.dispatchEvent(new Event('kanji:board-refresh'))}catch(err){if(form.isConnected){message.textContent=err.message;message.classList.add('error')}}finally{button.disabled=false}}
-async function loadBoard(token){let list=document.querySelector('#boardList');if(!list)return;list.textContent='Memuat peringkat…';try{let {data,error}=await client.rpc('kanji_leaderboard');if(error)throw error;if(token!==boardToken||!list.isConnected)return;if(!data.length){list.innerHTML='<div class="board-empty">Belum ada pemain dengan hasil latihan yang memilih tampil. Jadilah yang pertama!</div>';return}list.innerHTML='<div class="board-table-wrap"><table class="board-table"><thead><tr><th>PERINGKAT / USERNAME</th><th>SESI</th><th>SOAL</th><th>BENAR</th><th>AKURASI</th><th>SKOR</th></tr></thead><tbody>'+data.map(r=>`<tr class="${r.is_me?'board-me':''}"><td><span class="board-rank ${r.rank<=3?'top':''}">${Number(r.rank)}</span><b>${escapeBoard(r.username)}</b>${r.is_me?'<span class="board-you">KAMU</span>':''}</td><td>${Number(r.sessions)}</td><td>${Number(r.questions)}</td><td>${Number(r.correct)}</td><td>${Number(r.accuracy).toFixed(1)}%</td><td><strong>${Number(r.score).toFixed(2)}</strong></td></tr>`).join('')+'</tbody></table></div>'}catch(e){if(token===boardToken&&list.isConnected)list.textContent='Leaderboard belum bisa dimuat: '+e.message}}
+async function loadProfile(token){
+  try{
+    let {data,error}=await client.rpc('kanji_profile_get');if(error)throw error;
+    if(token!==boardToken||!document.querySelector('#boardUsername'))return;
+    if(data){
+      document.querySelector('#boardUsername').value=data.username||'';
+      document.querySelector('#boardVisible').checked=!!data.visible;
+      let fn=document.querySelector('#boardFullName');if(fn)fn.value=data.full_name||'';
+    }
+  }catch(e){let x=document.querySelector('#boardMessage');if(x&&token===boardToken){x.classList.add('error');x.textContent='Gagal memuat profil: '+e.message}}
+}
+async function saveBoardProfile(e){
+  e.preventDefault();
+  let form=e.currentTarget,button=form.querySelector('button'),message=document.querySelector('#boardMessage');
+  button.disabled=true;message.classList.remove('error');message.textContent='Menyimpan…';
+  try{
+    let fnEl=document.querySelector('#boardFullName');
+    let fullName=fnEl?fnEl.value.trim():'';
+    let {data,error}=await client.rpc('kanji_profile_set_v2',{
+      p_username:document.querySelector('#boardUsername').value.trim(),
+      p_visible:document.querySelector('#boardVisible').checked,
+      p_full_name:fullName||null
+    });
+    if(error)throw error;
+    if(!form.isConnected)return;
+    message.textContent=data.visible?'Profil & nama asli tersimpan dan tampil di leaderboard setelah memiliki soal yang tercatat.':'Profil & nama asli tersimpan (disembunyikan dari leaderboard publik).';
+    loadBoard(boardToken,boardSelectedDay);
+    window.dispatchEvent(new Event('kanji:board-refresh'));
+  }catch(err){if(form.isConnected){message.textContent=err.message;message.classList.add('error')}}
+  finally{button.disabled=false}
+}
+async function loadBoard(token,dayStr){
+  let list=document.querySelector('#boardList');if(!list)return;
+  let eye=document.querySelector('#boardDayEyebrow');
+  let explain=document.querySelector('#boardExplain');
+  let isArchive=!!dayStr;
+  if(eye)eye.textContent=isArchive?('ARSIP HARIAN · '+fmtBoardDayLabel(dayStr).toUpperCase()+' (WIB)'):'HARI INI · RESET 00.00 WIB';
+  if(explain)explain.textContent=isArchive
+    ?('Menampilkan arsip peringkat untuk '+fmtBoardDayLabel(dayStr)+' (WIB). Skor = jumlah jawaban benar × akurasi.')
+    :'Skor = jumlah jawaban benar × akurasi. Contoh: 8 benar dari 10 soal menghasilkan 8 × 80% = 6,40 poin. Hanya latihan pribadi dan PvP yang selesai hari ini (WIB) yang dihitung. Peringkat dimulai ulang setiap pukul 00.00 WIB. Peringkat 1–3 saat hari berakhir mendapat badge bertanggal.';
+  list.textContent='Memuat peringkat…';
+  try{
+    let rows=[];
+    if(isArchive){
+      let {data,error}=await client.rpc('kanji_leaderboard_day',{p_day:dayStr});if(error)throw error;
+      rows=Array.isArray(data?.rows)?data.rows:[];
+    }else{
+      let {data,error}=await client.rpc('kanji_leaderboard');if(error)throw error;
+      rows=Array.isArray(data)?data:[];
+    }
+    if(token!==boardToken||!list.isConnected)return;
+    if(!rows.length){
+      list.innerHTML=isArchive
+        ?'<div class="board-empty">Belum ada hasil latihan yang tercatat pada tanggal ini.</div>'
+        :'<div class="board-empty">Belum ada pemain dengan hasil latihan yang memilih tampil. Jadilah yang pertama!</div>';
+      return;
+    }
+    list.innerHTML='<div class="board-table-wrap"><table class="board-table"><thead><tr><th>PERINGKAT / USERNAME</th><th>SESI</th><th>SOAL</th><th>BENAR</th><th>AKURASI</th><th>SKOR</th></tr></thead><tbody>'+rows.map(r=>`<tr class="${r.is_me?'board-me':''}"><td><span class="board-rank ${r.rank<=3?'top':''}">${Number(r.rank)}</span><button type="button" class="board-user-btn" data-puser="${escapeBoard(r.username)}" title="Lihat profil &amp; trofi">${escapeBoard(r.username)}</button>${r.is_me?'<span class="board-you">KAMU</span>':''}</td><td>${Number(r.sessions)}</td><td>${Number(r.questions)}</td><td>${Number(r.correct)}</td><td>${Number(r.accuracy).toFixed(1)}%</td><td><strong>${Number(r.score).toFixed(2)}</strong></td></tr>`).join('')+'</tbody></table></div>';
+  }catch(e){if(token===boardToken&&list.isConnected)list.textContent='Leaderboard belum bisa dimuat: '+e.message}
+}
 document.querySelector('#navLeaderboard').onclick=openLeaderboard;document.querySelector('#mobileLeaderboard').onclick=openLeaderboard;
 
-function scheduleBoardMidnight(token){clearTimeout(boardMidnightTimer);let shifted=Date.now()+7*3600000;let wait=86400000-(shifted%86400000)+1000;boardMidnightTimer=setTimeout(()=>{if(token===boardToken&&!boardPage.classList.contains("hidden")){loadBoard(token);scheduleBoardMidnight(token)}},wait)}
+function scheduleBoardMidnight(token){clearTimeout(boardMidnightTimer);let shifted=Date.now()+7*3600000;let wait=86400000-(shifted%86400000)+1000;boardMidnightTimer=setTimeout(()=>{if(token===boardToken&&!boardPage.classList.contains("hidden")){if(!boardSelectedDay)loadBoard(token,null);scheduleBoardMidnight(token)}},wait)}
 
 function badgeLabel(rank){return ({1:'Emas · Peringkat 1',2:'Perak · Peringkat 2',3:'Perunggu · Peringkat 3'})[rank]||'Badge'}
 function badgeDate(date){return new Date(date+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
