@@ -1,6 +1,8 @@
-// Perjalanan Menuju N4 (gabungan penguasaan Kanji + Kotoba) & saran langkah selanjutnya
+// Perjalanan Menuju N4 (gabungan penguasaan Kanji + Kotoba + Bunpou) & saran langkah selanjutnya
 const VOCAB_DAY_COUNTS={1:54,2:55,3:55,4:70,5:75,6:60,7:50,8:50,9:65,10:50,11:45,12:85,13:75,14:60,15:70,16:50,18:55,20:70,21:55,22:70,23:70,24:70,25:60,26:75,27:80,28:66,29:50};
 const VOCAB_TOTAL_COUNT=1690;
+const BUNPOU_BAB_COUNTS={1:20,2:20,3:20,4:20,5:20,6:20,7:20,8:20,9:20,10:20,11:20,12:20,13:20,14:20,15:20,16:20,17:20,18:20,19:20,20:20,21:20,22:20,23:20,24:20,25:20};
+const BUNPOU_TOTAL_COUNT=500;
 
 function computeN4Progress(){
   const latest=(stats&&stats.latest)||{};
@@ -18,52 +20,67 @@ function computeN4Progress(){
   const vDays={};
   for(const [d,cnt] of Object.entries(VOCAB_DAY_COUNTS))vDays[Number(d)]={total:cnt,mastered:0,tried:0};
   let vocabMastered=0;
+  const bBabs={};
+  for(const [b,cnt] of Object.entries(BUNPOU_BAB_COUNTS))bBabs[Number(b)]={total:cnt,mastered:0,tried:0};
+  let bunpouMastered=0;
   for(const [k,v] of Object.entries(latest)){
-    if(!k.startsWith('vocab:'))continue;
-    let parts=k.split(':');
-    let d=Number(parts[1]);
-    if(vDays[d]){
-      vDays[d].tried++;
-      if(v===true){vDays[d].mastered++;vocabMastered++}
-    }else if(v===true)vocabMastered++;
+    if(k.startsWith('vocab:')){
+      let d=Number(k.split(':')[1]);
+      if(vDays[d]){vDays[d].tried++;if(v===true){vDays[d].mastered++;vocabMastered++}}
+      else if(v===true)vocabMastered++;
+    }else if(k.startsWith('bunpou:')){
+      let b=Number(k.split(':')[1]);
+      if(bBabs[b]){bBabs[b].tried++;if(v===true){bBabs[b].mastered++;bunpouMastered++}}
+      else if(v===true)bunpouMastered++;
+    }
   }
   const kanjiPct=Math.min(100,(kanjiMastered/kanjiTotal)*100);
   const vocabPct=Math.min(100,(vocabMastered/VOCAB_TOTAL_COUNT)*100);
-  const totalPct=(kanjiPct+vocabPct)/2;
-  return {kanjiMastered,kanjiTotal,kanjiPct,vocabMastered,vocabTotal:VOCAB_TOTAL_COUNT,vocabPct,totalPct,kDays,vDays};
+  const bunpouPct=Math.min(100,(bunpouMastered/BUNPOU_TOTAL_COUNT)*100);
+  const totalPct=(kanjiPct+vocabPct+bunpouPct)/3;
+  return {kanjiMastered,kanjiTotal,kanjiPct,vocabMastered,vocabTotal:VOCAB_TOTAL_COUNT,vocabPct,bunpouMastered,bunpouTotal:BUNPOU_TOTAL_COUNT,bunpouPct,totalPct,kDays,vDays,bBabs};
 }
 
 function pickNextStep(p){
   const kList=Object.entries(p.kDays).map(([d,x])=>({day:Number(d),...x,pct:x.total?x.mastered/x.total*100:0})).sort((a,b)=>a.day-b.day);
   const vList=Object.entries(p.vDays).map(([d,x])=>({day:Number(d),...x,pct:x.total?x.mastered/x.total*100:0})).sort((a,b)=>a.day-b.day);
-  if(p.kanjiMastered===0&&p.vocabMastered===0){
+  const bList=Object.entries(p.bBabs).map(([d,x])=>({bab:Number(d),...x,pct:x.total?x.mastered/x.total*100:0})).sort((a,b)=>a.bab-b.bab);
+  if(p.kanjiMastered===0&&p.vocabMastered===0&&p.bunpouMastered===0){
     return {title:'Mulai dari Kanji Day 01',desc:'Langkah pertama paling ringan: selesaikan Kanji Day 01 agar kura-kuramu mulai berjalan menuju N4.',cta:'Mulai Kanji Day 01 ↗',action:()=>window.openKanjiSetup?.(1)};
   }
-  if(p.kanjiPct>=100&&p.vocabPct>=100){
-    return {title:'Selamat! Target N4 100% tercapai 🎉',desc:'Semua Kanji dan Kotoba sudah dikuasai. Pertahankan ingatanmu lewat latihan acak atau cek papan peringkat.',cta:'Buka Latihan Kanji ↗',action:()=>window.openKanjiSetup?.()};
+  if(p.kanjiPct>=100&&p.vocabPct>=100&&p.bunpouPct>=100){
+    return {title:'Selamat! Target N4 100% tercapai 🎉',desc:'Semua Kanji, Kotoba, dan Bunpou sudah dikuasai. Pertahankan ingatanmu lewat latihan rutin atau PvP.',cta:'Buka Latihan Kanji ↗',action:()=>window.openKanjiSetup?.()};
   }
-  // 1. Jika ada Day Kanji yang sedang berjalan (pernah dicoba tapi < 80%)
+  // 1. Jika ada materi yang sedang berjalan (<80%), selesaikan dulu
   const kInProg=kList.find(x=>x.tried>0&&x.pct<80);
-  if(kInProg&&p.kanjiPct<=p.vocabPct+15){
+  if(kInProg&&p.kanjiPct<=Math.min(p.vocabPct,p.bunpouPct)+15){
     return {title:`Tuntaskan Kanji Day ${String(kInProg.day).padStart(2,'0')} (${Math.round(kInProg.pct)}%)`,desc:`Baru ${kInProg.mastered} dari ${kInProg.total} kata yang dikuasai di Day ${kInProg.day}. Ulangi sekali lagi supaya tembus 80%+!`,cta:`Latihan Kanji Day ${String(kInProg.day).padStart(2,'0')} ↗`,action:()=>window.openKanjiSetup?.(kInProg.day)};
   }
-  // 2. Jika ada Day Kotoba yang sedang berjalan (pernah dicoba tapi < 80%)
+  const bInProg=bList.find(x=>x.tried>0&&x.pct<80);
+  if(bInProg&&p.bunpouPct<=p.kanjiPct+10){
+    return {title:`Tuntaskan Bunpou Bab ${String(bInProg.bab).padStart(2,'0')} (${Math.round(bInProg.pct)}%)`,desc:`Baru ${bInProg.mastered} dari ${bInProg.total} pola dikuasai di Bab ${bInProg.bab}. Mantapkan pola kalimatmu sekarang!`,cta:`Latihan Bunpou Bab ${String(bInProg.bab).padStart(2,'0')} ↗`,action:()=>window.openBunpouBab?.(bInProg.bab)};
+  }
   const vInProg=vList.find(x=>x.tried>0&&x.pct<80);
-  if(vInProg&&p.vocabPct<p.kanjiPct+10){
-    return {title:`Tuntaskan Kotoba Day ${String(vInProg.day).padStart(2,'0')} (${Math.round(vInProg.pct)}%)`,desc:`Baru ${vInProg.mastered} dari ${vInProg.total} kosakata yang dikuasai di Day ${vInProg.day}. Lanjutkan agar progres N4 makin cepat!`,cta:`Latihan Kotoba Day ${String(vInProg.day).padStart(2,'0')} ↗`,action:()=>window.openVocabularyDay?.(vInProg.day)};
+  if(vInProg&&p.vocabPct<=p.kanjiPct+10){
+    return {title:`Tuntaskan Kotoba Day ${String(vInProg.day).padStart(2,'0')} (${Math.round(vInProg.pct)}%)`,desc:`Baru ${vInProg.mastered} dari ${vInProg.total} kosakata dikuasai di Day ${vInProg.day}. Lanjutkan agar progres N4 makin cepat!`,cta:`Latihan Kotoba Day ${String(vInProg.day).padStart(2,'0')} ↗`,action:()=>window.openVocabularyDay?.(vInProg.day)};
   }
-  // 3. Seimbangkan antara Kanji dan Kotoba: pilih yang persentasenya lebih rendah
-  if(p.kanjiPct<=p.vocabPct){
-    const nextK=kList.find(x=>x.pct<100);
-    if(nextK){
-      const label=nextK.tried>0?`Sempurnakan Kanji Day ${String(nextK.day).padStart(2,'0')} (${Math.round(nextK.pct)}%)`:`Lanjut ke Kanji Day ${String(nextK.day).padStart(2,'0')}`;
-      return {title:label,desc:`Penguasaan Kanji saat ini ${Math.round(p.kanjiPct)}%. Selesaikan Day ${nextK.day} (${nextK.total} kata) untuk dorong progres N4.`,cta:`Mulai Kanji Day ${String(nextK.day).padStart(2,'0')} ↗`,action:()=>window.openKanjiSetup?.(nextK.day)};
+  // 2. Pilih pilar dengan persentase terendah agar seimbang
+  let pillars=[
+    {key:'kanji',pct:p.kanjiPct},
+    {key:'vocab',pct:p.vocabPct},
+    {key:'bunpou',pct:p.bunpouPct}
+  ].sort((a,b)=>a.pct-b.pct);
+  for(let pl of pillars){
+    if(pl.key==='kanji'){
+      const nextK=kList.find(x=>x.pct<100);
+      if(nextK)return {title:nextK.tried>0?`Sempurnakan Kanji Day ${String(nextK.day).padStart(2,'0')} (${Math.round(nextK.pct)}%)`:`Lanjut ke Kanji Day ${String(nextK.day).padStart(2,'0')}`,desc:`Penguasaan Kanji saat ini ${Math.round(p.kanjiPct)}%. Selesaikan Day ${nextK.day} (${nextK.total} kata) untuk dorong progres N4.`,cta:`Mulai Kanji Day ${String(nextK.day).padStart(2,'0')} ↗`,action:()=>window.openKanjiSetup?.(nextK.day)};
+    }else if(pl.key==='bunpou'){
+      const nextB=bList.find(x=>x.pct<100);
+      if(nextB)return {title:nextB.tried>0?`Sempurnakan Bunpou Bab ${String(nextB.bab).padStart(2,'0')} (${Math.round(nextB.pct)}%)`:`Mulai Bunpou Bab ${String(nextB.bab).padStart(2,'0')}`,desc:`Penguasaan Bunpou saat ini ${Math.round(p.bunpouPct)}%. Latih ${nextB.total} pola kalimat Bab ${nextB.bab} menuju N4!`,cta:`Mulai Bunpou Bab ${String(nextB.bab).padStart(2,'0')} ↗`,action:()=>window.openBunpouBab?.(nextB.bab)};
+    }else{
+      const nextV=vList.find(x=>x.pct<100);
+      if(nextV)return {title:nextV.tried>0?`Sempurnakan Kotoba Day ${String(nextV.day).padStart(2,'0')} (${Math.round(nextV.pct)}%)`:`Lanjut ke Kotoba Day ${String(nextV.day).padStart(2,'0')}`,desc:`Penguasaan Kotoba saat ini ${Math.round(p.vocabPct)}%. Seimbangkan dengan Kotoba Day ${nextV.day} (${nextV.total} kata) menuju finish N4!`,cta:`Mulai Kotoba Day ${String(nextV.day).padStart(2,'0')} ↗`,action:()=>window.openVocabularyDay?.(nextV.day)};
     }
-  }
-  const nextV=vList.find(x=>x.pct<100);
-  if(nextV){
-    const label=nextV.tried>0?`Sempurnakan Kotoba Day ${String(nextV.day).padStart(2,'0')} (${Math.round(nextV.pct)}%)`:`Lanjut ke Kotoba Day ${String(nextV.day).padStart(2,'0')}`;
-    return {title:label,desc:`Penguasaan Kotoba saat ini ${Math.round(p.vocabPct)}%. Seimbangkan dengan Kotoba Day ${nextV.day} (${nextV.total} kata) menuju finish N4!`,cta:`Mulai Kotoba Day ${String(nextV.day).padStart(2,'0')} ↗`,action:()=>window.openVocabularyDay?.(nextV.day)};
   }
   return {title:'Lanjutkan Latihan Kanji',desc:'Pilih hari favoritmu dan jaga ritme belajar harianmu.',cta:'Buka Latihan Kanji ↗',action:()=>window.openKanjiSetup?.()};
 }
@@ -77,19 +94,22 @@ function updateGarden(){
   const elPct=document.querySelector('#n4Percent');if(elPct)elPct.textContent=pctNum+'%';
   const elFill=document.querySelector('#n4Fill');if(elFill)elFill.style.width=clamped.toFixed(1)+'%';
   const elTurtle=document.querySelector('#n4Turtle');if(elTurtle)elTurtle.style.left=`clamp(18px, ${clamped.toFixed(1)}%, calc(100% - 18px))`;
-  const elFinish=document.querySelector('#n4Finish');if(elFinish)elFinish.classList.toggle('reached',p.kanjiPct>=100&&p.vocabPct>=100);
+  const elFinish=document.querySelector('#n4Finish');if(elFinish)elFinish.classList.toggle('reached',p.kanjiPct>=100&&p.vocabPct>=100&&p.bunpouPct>=100);
   const elSub=document.querySelector('#n4Subtitle');
   if(elSub){
-    elSub.textContent=(p.kanjiPct>=100&&p.vocabPct>=100)
-      ?'Kura-kura sudah mencapai garis finish N4! Semua Kanji & Kotoba dikuasai 100%.'
-      :`Kura-kura sudah berjalan ${pctNum}% menuju garis finish N4. Capai 100% Kanji & Kotoba untuk menyelesaikannya.`;
+    elSub.textContent=(p.kanjiPct>=100&&p.vocabPct>=100&&p.bunpouPct>=100)
+      ?'Kura-kura sudah mencapai garis finish N4! Semua Kanji, Kotoba & Bunpou dikuasai 100%.'
+      :`Kura-kura sudah berjalan ${pctNum}% menuju garis finish N4. Capai 100% Kanji, Kotoba & Bunpou untuk menyelesaikannya.`;
   }
   const kPctEl=document.querySelector('#n4KanjiPct');if(kPctEl)kPctEl.textContent=Math.round(p.kanjiPct)+'%';
   const kBarEl=document.querySelector('#n4KanjiBar');if(kBarEl)kBarEl.style.width=p.kanjiPct.toFixed(1)+'%';
-  const kMetaEl=document.querySelector('#n4KanjiMeta');if(kMetaEl)kMetaEl.textContent=`${p.kanjiMastered} / ${p.kanjiTotal} dikuasai`;
+  const kMetaEl=document.querySelector('#n4KanjiMeta');if(kMetaEl)kMetaEl.textContent=`${p.kanjiMastered} / ${p.kanjiTotal}`;
   const vPctEl=document.querySelector('#n4VocabPct');if(vPctEl)vPctEl.textContent=Math.round(p.vocabPct)+'%';
   const vBarEl=document.querySelector('#n4VocabBar');if(vBarEl)vBarEl.style.width=p.vocabPct.toFixed(1)+'%';
-  const vMetaEl=document.querySelector('#n4VocabMeta');if(vMetaEl)vMetaEl.textContent=`${p.vocabMastered} / ${p.vocabTotal.toLocaleString('id-ID')} dikuasai`;
+  const vMetaEl=document.querySelector('#n4VocabMeta');if(vMetaEl)vMetaEl.textContent=`${p.vocabMastered} / ${p.vocabTotal.toLocaleString('id-ID')}`;
+  const bPctEl=document.querySelector('#n4BunpouPct');if(bPctEl)bPctEl.textContent=Math.round(p.bunpouPct)+'%';
+  const bBarEl=document.querySelector('#n4BunpouBar');if(bBarEl)bBarEl.style.width=p.bunpouPct.toFixed(1)+'%';
+  const bMetaEl=document.querySelector('#n4BunpouMeta');if(bMetaEl)bMetaEl.textContent=`${p.bunpouMastered} / ${p.bunpouTotal}`;
 
   const rec=pickNextStep(p);
   const tEl=document.querySelector('#n4NextTitle');if(tEl)tEl.textContent=rec.title;
@@ -141,29 +161,48 @@ let _kanjiBack=document.querySelector('#kanjiBack');
 if(_kanjiBack)_kanjiBack.onclick=()=>{show('setup');activateNav('home')};
 document.querySelector('#mobileHome').onclick=()=>document.querySelector('#navHome').click();
 
-// Panel "Lainnya" untuk navigasi bawah mobile
-(function initMobileMoreSheet(){
-  const btn=document.querySelector('#mobileMore');
+// Panel "Renshuu!" (3 pilihan mengambang: Kotoba · Kanji · Bunpou) & Panel "Lainnya"
+(function initMobilePopups(){
+  const rBtn=document.querySelector('#mobileRenshuu');
+  const rMenu=document.querySelector('#renshuuMenu');
+  const rBack=document.querySelector('#renshuuBackdrop');
+  const mBtn=document.querySelector('#mobileMore');
   const sheet=document.querySelector('#mobileMoreSheet');
   const backdrop=document.querySelector('#mobileMoreBackdrop');
   const closeBtn=document.querySelector('#mobileMoreClose');
-  if(!btn||!sheet||!backdrop)return;
-  function setOpen(open){
+
+  function setRenshuu(open){
+    if(!rMenu||!rBack||!rBtn)return;
+    if(open)setMore(false);
+    rMenu.classList.toggle('hidden',!open);
+    rBack.classList.toggle('hidden',!open);
+    rBtn.setAttribute('aria-expanded',String(open));
+  }
+  function setMore(open){
+    if(!sheet||!backdrop||!mBtn)return;
+    if(open&&rMenu&&!rMenu.classList.contains('hidden'))setRenshuu(false);
     sheet.classList.toggle('hidden',!open);
     backdrop.classList.toggle('hidden',!open);
-    btn.setAttribute('aria-expanded',String(open));
+    mBtn.setAttribute('aria-expanded',String(open));
     if(open)syncMobilePrefs();
   }
-  btn.onclick=()=>setOpen(sheet.classList.contains('hidden'));
-  if(closeBtn)closeBtn.onclick=()=>setOpen(false);
-  backdrop.onclick=()=>setOpen(false);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.classList.contains('hidden'))setOpen(false)});
-  ['#mobileLibrary','#mobileStudy','#mobilePvp','#mobileListening'].forEach(sel=>{
+  if(rBtn)rBtn.onclick=()=>setRenshuu(rMenu.classList.contains('hidden'));
+  if(rBack)rBack.onclick=()=>setRenshuu(false);
+  ['#mobileVocab','#mobileKanji','#mobileBunpou'].forEach(sel=>{
     let el=document.querySelector(sel);
-    if(el)el.addEventListener('click',()=>setOpen(false));
+    if(el)el.addEventListener('click',()=>setRenshuu(false));
+  });
+
+  if(mBtn)mBtn.onclick=()=>setMore(sheet.classList.contains('hidden'));
+  if(closeBtn)closeBtn.onclick=()=>setMore(false);
+  if(backdrop)backdrop.onclick=()=>setMore(false);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){setRenshuu(false);setMore(false)}});
+  ['#mobileLibrary','#mobileStudy','#mobileListening'].forEach(sel=>{
+    let el=document.querySelector(sel);
+    if(el)el.addEventListener('click',()=>setMore(false));
   });
   let examBtn=document.querySelector('#mobileExam');
-  if(examBtn)examBtn.onclick=()=>{setOpen(false);if(window.examOpen)window.examOpen();else document.querySelector('#homeExam')?.click()};
+  if(examBtn)examBtn.onclick=()=>{setMore(false);if(window.examOpen)window.examOpen();else document.querySelector('#homeExam')?.click()};
   let mAnim=document.querySelector('#mobileMoreAnim');
   if(mAnim)mAnim.onclick=()=>motionButton?.click();
   let mTheme=document.querySelector('#mobileMoreTheme');

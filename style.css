@@ -904,7 +904,7 @@ select{height:auto;min-height:43px;padding:10px 12px;line-height:1.35}
 html[data-theme="dark"] .mastery-summary{background:#202e23;border-color:#3c5540}
 html[data-theme="dark"] .mastery-summary:hover{background:#26372a;border-color:#547358}
 html[data-theme="dark"] .mastery-toggle{background:#2d4330;color:#c7e2c2}
-.mobile-sheet-backdrop,.mobile-sheet{display:none}
+.mobile-sheet-backdrop,.mobile-sheet,.renshuu-backdrop,.renshuu-menu{display:none}
 /* Beranda ringan: Kartu Perjalanan Menuju N4 (Kura-kura) + Saran Langkah Selanjutnya */
 .welcome-compact{padding:26px 28px}
 .welcome-compact .welcome-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
@@ -951,8 +951,9 @@ html[data-theme="dark"] .ht-chip.rank-3{background:#3a291f;border-color:#6b4832;
 .n4-finish{flex-shrink:0;padding:5px 10px;border-radius:99px;background:#eef5ea;border:1px solid #cfe0c9;color:#355338;font-size:11px;font-weight:800;letter-spacing:.4px}
 .n4-finish.reached{background:#355338;color:#fff;border-color:#355338}
 .n4-split{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
-.n4-pill{padding:11px 13px;border-radius:12px;background:#fff;border:1px solid #e5ede2}
-.n4-pill-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#3c553e;font-weight:700}
+.n4-split.n4-split-3{grid-template-columns:repeat(3,1fr);gap:8px}
+.n4-pill{padding:11px 12px;border-radius:12px;background:#fff;border:1px solid #e5ede2;min-width:0}
+.n4-pill-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11.5px;color:#3c553e;font-weight:700;white-space:nowrap}
 .n4-mini-bar{height:6px;border-radius:99px;background:#e8f0e4;overflow:hidden;margin:7px 0 6px}
 .n4-mini-bar span{display:block;height:100%;border-radius:99px;background:#5e8b5b;transition:width .4s ease}
 .n4-pill small{display:block;font-size:10.5px;color:#7e907b}
@@ -992,9 +993,75 @@ html[data-theme="dark"] .sg-trophies{background:#233426;border-color:#384d3b}
 #setup > .welcome-hero{margin-top:0 !important;margin-bottom:0 !important;border-radius:16px}
 #setup > .stats,#setup > .n4-card,#setup > .home-board-solo,#setup > .mastery-section{margin-top:16px !important;margin-bottom:0 !important}
 #setup > .stats,#setup > .n4-card,#setup > .home-board-solo,#setup .mastery-summary{border-radius:16px}
-#kanji .layout,#vocab .layout{margin-top:20px}
-#vocab .vocab-master{margin-top:10px;font-size:11.5px;color:#6c7f6a}
+#kanji .layout,#vocab .layout,#bunpou .layout{margin-top:20px}
+#vocab .vocab-master,#bunpou .vocab-master{margin-top:10px;font-size:11.5px;color:#6c7f6a}
+.bunpou-question{font:24px/1.4 'DM Serif Display',Georgia,serif;color:#2f4a32;margin:18px 0 14px;text-align:center}
+html[data-theme="dark"] .bunpou-question{color:#e6f2e2}
 .library-card,.online-card,.online-rooms,.pvp-panel,.listening-card{border-radius:16px}
+/* Pemolesan UI PvP / Bermain Online agar lebih berisi, kaya visual & selaras dengan ZuttoKanji */
+.pvp-layout > .card{min-width:0;max-width:100%}
+.online-hero{position:relative;overflow:hidden;border-radius:18px;background:linear-gradient(135deg,#2f5033 0%,#3f6943 58%,#527d55 100%) !important;border:1px solid #355838 !important;color:#fff;margin:16px 0 14px;padding:22px 24px !important;box-shadow:0 10px 26px rgba(42,74,45,.18)}
+.online-hero-body{position:relative;z-index:2;flex:1;min-width:0}
+.online-hero-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.online-hero-pills span{padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.16);color:#eef8ea;font-size:10px;font-weight:700;letter-spacing:.4px}
+.online-hero h2{color:#fff !important;margin:0 0 6px !important;font-size:26px !important}
+.online-hero p{color:rgba(238,248,234,.86) !important;margin:0 0 14px !important;font-size:12.5px}
+.online-hero .primary{background:#fff !important;color:#28482b !important;box-shadow:0 4px 12px rgba(0,0,0,.15);padding:11px 18px !important;margin:0 !important;width:auto}
+.online-hero-art{position:absolute;right:18px;top:50%;transform:translateY(-50%);font:700 72px/1 'Noto Sans JP',serif;color:rgba(255,255,255,.12);pointer-events:none;user-select:none;z-index:1;letter-spacing:-4px}
+.online-hero-art span{color:rgba(255,255,255,.2)}
+.pvp-stat-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 14px}
+.pvp-mini-stat{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:#fff;border:1px solid #e3ece0}
+.pms-ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;flex-shrink:0}
+.pvp-mini-stat b{display:block;font-size:17px;line-height:1.1;color:#29462c}
+.pvp-mini-stat small{display:block;font-size:8.5px;letter-spacing:.9px;font-weight:700;color:#8a9b88;margin-top:2px}
+.online-cards{gap:14px}
+.online-card,.online-rooms{padding:18px 20px !important}
+.online-card-accent{background:linear-gradient(160deg,#f5faf2 0%,#ffffff 65%)}
+.online-card-top{margin-bottom:10px !important}
+.online-card h2,.online-rooms h2{font-size:21px !important;margin:4px 0 6px !important}
+.online-card>p{min-height:0;margin-bottom:10px}
+.online-create{display:grid;gap:8px;margin-top:10px !important}
+.online-create-btn{border-radius:12px;border:1.5px solid #dbe7d7;background:#fff;padding:11px 13px;transition:border-color .15s,background .15s,transform .12s}
+.online-create-btn:hover{border-color:#48704a;background:#ebf4e7}
+.oc-left{display:flex;align-items:center;gap:11px;min-width:0}
+.oc-badge{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:17px;flex-shrink:0}
+.oc-arr{font-size:15px;font-weight:700;color:#5a7a5c;flex-shrink:0}
+.online-create-btn b{font-size:13.5px;color:#28462b}
+.online-create-btn small{font-size:10.5px;margin-top:2px;color:#768975}
+.online-code-row{display:flex;gap:8px;align-items:stretch;margin:10px 0 8px}
+.online-code-row .online-code{margin:0 !important;flex:1;min-width:0;padding:10px 12px;font-size:14px;text-align:left}
+.online-join-btn{width:auto !important;margin:0 !important;padding:0 16px !important;white-space:nowrap}
+.online-watch{margin:6px 0 0 !important}
+.online-watch input[type="checkbox"]{width:16px;height:16px;margin:0;flex-shrink:0}
+.online-rooms{margin-top:14px !important}
+.online-rooms-head{margin-bottom:12px !important}
+.online-empty{padding:14px 16px !important;border:1px dashed #d8e5d4;background:#f7faf5 !important;border-radius:12px !important}
+.pvp-hist-details{margin-top:14px}
+.pvp-history-card{border-top-left-radius:0;border-top-right-radius:0;margin-top:0;padding:14px 18px}
+.group-main-card{transition:border-color .2s ease,box-shadow .2s ease}
+.group-main-card.card-correct{border-color:#2ecc71 !important;box-shadow:0 0 0 3px rgba(46,204,113,.32),0 0 24px rgba(46,204,113,.22) !important;animation:cardPop .34s ease}
+.group-main-card.card-wrong{border-color:#ef5350 !important;box-shadow:0 0 0 3px rgba(239,83,80,.30),0 0 24px rgba(239,83,80,.20) !important;animation:cardShake .36s ease}
+html[data-theme="dark"] .online-hero{background:linear-gradient(135deg,#254229 0%,#325836 60%,#406e44 100%) !important;border-color:#4b764e !important}
+html[data-theme="dark"] .online-hero .primary{background:#eef8ea !important;color:#142817 !important}
+html[data-theme="dark"] .pvp-mini-stat{background:#202e23;border-color:#384d3b}
+html[data-theme="dark"] .pvp-mini-stat b{color:#e6f2e2}
+html[data-theme="dark"] .online-card-accent{background:linear-gradient(160deg,#233526 0%,#1d2b20 70%)}
+html[data-theme="dark"] .online-create-btn{background:#233426;border-color:#384e3b;color:#dcead7}
+html[data-theme="dark"] .online-create-btn:hover{background:#2d4531;border-color:#7aa875}
+html[data-theme="dark"] .online-create-btn b{color:#eaf6e6}
+html[data-theme="dark"] .online-create-btn small{color:#9eb39c}
+html[data-theme="dark"] .online-empty{background:#233426 !important;border-color:#3c533f;color:#a5baa3}
+html[data-theme="dark"] .online-empty b,html[data-theme="dark"] .online-room-row b{color:#e2efdd}
+@media(max-width:650px){
+  .online-hero{padding:18px !important}
+  .online-hero .primary{width:100%}
+  .online-hero-art{font-size:56px;right:10px;top:24px;transform:none}
+  .pvp-stat-strip{gap:6px}
+  .pvp-mini-stat{padding:10px 8px;gap:7px}
+  .pms-ico{width:28px;height:28px;font-size:13px}
+  .pvp-mini-stat b{font-size:14.5px}
+  .online-card,.online-rooms{padding:16px !important}
+}
 @media(max-width:650px){
   /* Header mobile lebih lega: Mode ringan & Tema pindah ke panel Lainnya */
   header #animToggle,header #themeToggle{display:none !important}
@@ -1012,6 +1079,10 @@ html[data-theme="dark"] .sg-trophies{background:#233426;border-color:#384d3b}
   .stats .stat small{font-size:8.5px !important;letter-spacing:.6px !important;white-space:nowrap}
   .n4-head h2{font-size:20px}
   .n4-split{grid-template-columns:1fr 1fr;gap:8px}
+  .n4-split.n4-split-3{grid-template-columns:repeat(3,1fr);gap:6px}
+  .n4-split-3 .n4-pill{padding:9px 8px}
+  .n4-split-3 .n4-pill-top{font-size:10.5px}
+  .n4-split-3 .n4-pill small{font-size:9.5px}
   .n4-next{flex-direction:column;align-items:stretch;gap:12px}
   .n4-next-btn{width:100% !important;text-align:center}
   /* Navigasi bawah mobile gaya aplikasi native dengan tombol Kanji menonjol di tengah */
@@ -1032,6 +1103,26 @@ html[data-theme="dark"] .sg-trophies{background:#233426;border-color:#384d3b}
   html[data-theme="dark"] .mobile-nav .mobile-nav-center.active{background:linear-gradient(145deg,#82b87d,#608f5b) !important;color:#0c170d !important;box-shadow:0 6px 18px rgba(0,0,0,.5),0 0 0 2px #b6dbb1}
   body.exam-mode .mobile-nav{display:none !important}
   .content{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px)) !important}
+  /* Popup 3 pilihan di atas tombol Renshuu! (kiri Kotoba, tengah Kanji, kanan Bunpou) */
+  @keyframes renshuuPop{from{opacity:0;transform:translate(-50%,14px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+  .renshuu-backdrop{display:block;position:fixed;inset:0;z-index:68;background:rgba(20,32,22,.32);backdrop-filter:blur(2px)}
+  .renshuu-backdrop.hidden{display:none}
+  .renshuu-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(340px,calc(100vw - 24px));z-index:72;padding:10px;border-radius:20px;background:rgba(251,253,249,.98);border:1.5px solid #d5e4cf;box-shadow:0 14px 34px rgba(25,45,28,.22);animation:renshuuPop .18s ease-out}
+  .renshuu-menu.hidden{display:none}
+  .renshuu-opt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:12px 6px;border-radius:14px;border:1.5px solid #e1ebe0;background:#fff;color:#355237;text-align:center;cursor:pointer;transition:transform .12s,border-color .15s,background .15s}
+  .renshuu-opt:active{transform:scale(.96)}
+  .renshuu-opt .ro-ico{width:34px;height:34px;border-radius:10px;background:#eef5ea;color:#355338;display:grid;place-items:center;font-size:17px;font-weight:700}
+  .renshuu-opt b{font-size:12.5px;line-height:1.15;margin-top:2px}
+  .renshuu-opt small{font-size:9.5px;color:#7b8e79;font-weight:500}
+  .renshuu-opt.is-main{border-color:#48704a;background:#edf6e9;box-shadow:0 3px 10px rgba(53,83,56,.12)}
+  .renshuu-opt.is-main .ro-ico{background:#355338;color:#fff}
+  .renshuu-opt.active{border-color:#355338;box-shadow:0 0 0 2px rgba(72,112,74,.25)}
+  html[data-theme="dark"] .renshuu-menu{background:rgba(27,40,30,.98);border-color:#3c543f;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+  html[data-theme="dark"] .renshuu-opt{background:#233426;border-color:#384d3b;color:#e3efdf}
+  html[data-theme="dark"] .renshuu-opt .ro-ico{background:#2f4432;color:#c2e0bd}
+  html[data-theme="dark"] .renshuu-opt small{color:#9eb39c}
+  html[data-theme="dark"] .renshuu-opt.is-main{background:#2d4531;border-color:#7aa875}
+  html[data-theme="dark"] .renshuu-opt.is-main .ro-ico{background:#6d9468;color:#111d13}
   /* Panel Lainnya (bottom sheet) */
   .mobile-sheet-backdrop{display:block;position:fixed;inset:0;z-index:70;background:rgba(20,32,22,.42);backdrop-filter:blur(2px)}
   .mobile-sheet-backdrop.hidden{display:none}

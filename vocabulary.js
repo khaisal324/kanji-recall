@@ -34,6 +34,7 @@ function vStop(){
 function openVocabulary(presetDay){
   if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
   if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji? Progres sesi tidak akan disimpan.'))return;stop()}
+  if(window.bunpouActive){if(!confirm('Akhiri sesi bunpou? Progres sesi ini tidak disimpan.'))return;if(typeof bStop==='function')bStop()}
   vStop();
   if(presetDay&&!isNaN(Number(presetDay)))vSelected=new Set([Number(presetDay)]);
   show('vocab');vNav('vocab');
@@ -389,7 +390,7 @@ async function vFinish(){
 let _vo=document.querySelector('#vocabOpen');if(_vo)_vo.onclick=()=>openVocabulary();
 document.querySelector('#navVocab').onclick=()=>openVocabulary();
 document.querySelector('#mobileVocab').onclick=()=>openVocabulary();
-for(const id of ['navHome','navKanji','navLibrary','navVocab','navStudy','navPvp','navLeaderboard','mobileKanji','mobileLibrary','mobileVocab','mobileStudy','mobileExam','mobilePvp','mobileLeaderboard']){
+for(const id of ['navHome','navKanji','navBunpou','navLibrary','navVocab','navStudy','navPvp','navLeaderboard','mobileKanji','mobileBunpou','mobileLibrary','mobileVocab','mobileStudy','mobileExam','mobilePvp','mobileLeaderboard']){
   let el=document.getElementById(id);
   if(el)el.addEventListener('click',e=>{
     if(!window.vocabActive)return;

@@ -3,10 +3,15 @@ const categoryLabels={verb:'Kata kerja',i_adjective:'Kata sifat -i',na_adjective
 function categoryKey(q){return JSON.stringify([q.kanji.replace(/。+$/,''),q.reading])}
 const CATEGORY_SETS=Object.fromEntries(Object.entries(CATEGORY_KEYS).map(([k,values])=>[k,new Set(values)]));
 
-// Web Audio suara mekanik "tretetetet" + komponen piringan putar (rotary dial) dengan momentum
-let _dialAudioCtx=null;
+// Web Audio suara mekanik "tretetetet" + getar haptic terasa di HP (throttled 40ms, 18ms pulse)
+let _dialAudioCtx=null,_lastDialVib=0;
 function playDialTick(){
   if(document.body.classList.contains('no-anim'))return;
+  let now=performance.now();
+  if(navigator.vibrate&&now-_lastDialVib>=40){
+    _lastDialVib=now;
+    try{navigator.vibrate(18)}catch(_){}
+  }
   try{
     let Ctx=window.AudioContext||window.webkitAudioContext;
     if(!Ctx)return;
@@ -22,7 +27,6 @@ function playDialTick(){
     gain.gain.exponentialRampToValueAtTime(0.001,t+0.018);
     osc.connect(gain);gain.connect(_dialAudioCtx.destination);
     osc.start(t);osc.stop(t+0.02);
-    if(navigator.vibrate)try{navigator.vibrate(5)}catch(_){}
   }catch(_){}
 }
 window.playAnswerSound=function(ok){
@@ -274,11 +278,12 @@ function updateSelection(){
 }
 let _mc=$('#moodCasual');if(_mc)_mc.onclick=()=>{kanjiMood='casual';updateKanjiMeta()};
 let _ms=$('#moodSerious');if(_ms)_ms.onclick=()=>{kanjiMood='serious';updateKanjiMeta()};
-function show(id){document.querySelector("#accountOpen").disabled=id==="quiz";["setup","kanji","quiz","results","library","pvp","leaderboard","vocab","studyGroup","exam","learn","listening"].forEach(x=>{let node=document.getElementById(x);if(node)node.classList.toggle("hidden",x!==id)});window.scrollTo(0,0);if(id==="setup"){window.dispatchEvent(new Event("kanji:board-refresh"));if(typeof updateGarden==='function')try{updateGarden()}catch(_){}}}
+function show(id){document.querySelector("#accountOpen").disabled=id==="quiz";["setup","kanji","quiz","results","library","pvp","leaderboard","vocab","bunpou","studyGroup","exam","learn","listening"].forEach(x=>{let node=document.getElementById(x);if(node)node.classList.toggle("hidden",x!==id)});window.scrollTo(0,0);if(id==="setup"){window.dispatchEvent(new Event("kanji:board-refresh"));if(typeof updateGarden==='function')try{updateGarden()}catch(_){}}}
 window.openKanjiSetup=function(dayNum){
   if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
   if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji? Progres sesi tidak akan disimpan.'))return;stop()}
   if(window.vocabActive){if(!confirm('Akhiri sesi kosakata? Progres sesi ini tidak disimpan.'))return;if(typeof vStop==='function')vStop()}
+  if(window.bunpouActive){if(!confirm('Akhiri sesi bunpou? Progres sesi ini tidak disimpan.'))return;if(typeof bStop==='function')bStop()}
   if(dayNum&&days.includes(Number(dayNum))){selectedCategories.clear();selected=new Set([Number(dayNum)])}
   show('kanji');if(typeof activateNav==='function')activateNav('kanji');
   requestAnimationFrame(()=>updateSelection());
@@ -351,7 +356,7 @@ wireTimeChips('#timerGroup','#timer');
 function stopQuestion(){clearInterval(interval);interval=null}
 function recordKanjiAbandoned(){if(!window.kanjiQuizActive||finishing)return;window.kanjiQuizActive=false;if(window.cloudRecordAbandoned){window.cloudRecordAbandoned({mode:'kanji',date:new Date().toISOString(),started_at:sessionStart?new Date(sessionStart).toISOString():null,duration_s:sessionStart?Math.max(0,Math.round((Date.now()-sessionStart)/1000)):null,days:[...new Set((queue||[]).map(q=>q.day))].sort((a,b)=>a-b),categories:[...selectedCategories],answered:answers.length,total:queue.length})}}
 function stop(){recordKanjiAbandoned();window.kanjiQuizActive=false;stopQuestion();clearTimeout(nextTimer);nextTimer=null;clearInterval(totalInterval);totalInterval=null}
-window.addEventListener('beforeunload',e=>{if(window.kanjiQuizActive||window.vocabActive){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(window.kanjiQuizActive||window.vocabActive||window.bunpouActive){e.preventDefault();e.returnValue=''}});
 function goNext(){clearTimeout(nextTimer);nextTimer=null;if(totalExpired()){endTotal();return}idx++;if(idx===queue.length)finish();else{renderQuiz();schedulePin()}}
 function totalExpired(){return totalDeadline!==null&&performance.now()>=totalDeadline}
 function endTotal(){if(finishing)return;endedByTotal=true;stop();for(let i=answers.length;i<queue.length;i++)answers.push({q:queue[i],ok:false,timeout:true,typed:'',unanswered:true});finish()}
