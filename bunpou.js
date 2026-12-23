@@ -9,7 +9,7 @@ function bLoadData(){
   if(bunpouLoading)return bunpouLoading;
   bunpouLoading=new Promise((ok,bad)=>{
     let sc=document.createElement('script');
-    sc.src='bunpou-data.js?v=58';
+    sc.src='bunpou-data.js?v=59';
     sc.onload=()=>ok();
     sc.onerror=()=>{bunpouLoading=null;bad(new Error('Data bunpou gagal dimuat. Periksa koneksi.'))};
     document.head.append(sc);

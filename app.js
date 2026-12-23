@@ -329,10 +329,9 @@ window.readingToRomaji=kanaToRomaji;
 function answerForSubmit(raw,reading){
   let typed=String(raw||'').trim();
   if(!typed||!reading)return typed;
-  let looksRomaji=/^[a-z'\- .]+$/i.test(typed);
   let valid=String(reading).split(/[、,／/]/).map(normalize);
-  let matches=answerMatches(typed,reading);
-  if(looksRomaji||(matches&&!valid.includes(normalize(typed))))return reading.split(/[、,／/]/)[0];
+  if(valid.includes(normalize(typed)))return typed;
+  if(answerMatches(typed,reading))return reading.split(/[、,／/]/)[0];
   return typed;
 }
 window.answerForSubmit=answerForSubmit;

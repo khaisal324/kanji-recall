@@ -1041,6 +1041,32 @@ html[data-theme="dark"] .bunpou-question{color:#e6f2e2}
 .group-main-card{transition:border-color .2s ease,box-shadow .2s ease}
 .group-main-card.card-correct{border-color:#2ecc71 !important;box-shadow:0 0 0 3px rgba(46,204,113,.32),0 0 24px rgba(46,204,113,.22) !important;animation:cardPop .34s ease}
 .group-main-card.card-wrong{border-color:#ef5350 !important;box-shadow:0 0 0 3px rgba(239,83,80,.30),0 0 24px rgba(239,83,80,.20) !important;animation:cardShake .36s ease}
+/* Multi-mode PvP tabs, pills & Kotoba 4-option grid */
+.pvp-mode-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.pvp-mode-tab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:12px;border:1.5px solid #dce6d8;background:#fafcf9;color:#3c543e;cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s,transform .1s}
+.pvp-mode-tab span{font:700 18px/1.1 'Noto Sans JP',serif;color:#5b7a5d}
+.pvp-mode-tab b{font-size:12.5px;font-weight:700;color:#28452b}
+.pvp-mode-tab small{font-size:10px;color:#7b8d7a}
+.pvp-mode-tab.active{border-color:#355838;background:#e8f2e4;box-shadow:0 2px 8px rgba(53,88,56,.12)}
+.pvp-mode-tab.active span,.pvp-mode-tab.active b{color:#224225}
+.pvp-mode-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:700;vertical-align:middle;margin-left:6px}
+.pvp-mode-pill.m-kanji{background:#e7f2e4;color:#2e5231}
+.pvp-mode-pill.m-vocabulary{background:#f3ebfb;color:#5a3786}
+.pvp-mode-pill.m-bunpou{background:#fdf0e4;color:#8e4c17}
+.group-vocab-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 8px}
+#groupSecBox{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#groupSecBox .dur-pill{padding:9px 4px;font-size:11.5px;min-width:0}
+.group-vocab-options .vocab-option{margin:0;padding:13px 12px;text-align:left;display:flex;align-items:center;gap:10px}
+.gq-prompt{margin:16px 0 12px}
+html[data-theme="dark"] .pvp-mode-tab{background:#233426;border-color:#384d3b;color:#dcead7}
+html[data-theme="dark"] .pvp-mode-tab span{color:#9cc299}
+html[data-theme="dark"] .pvp-mode-tab b{color:#eaf6e6}
+html[data-theme="dark"] .pvp-mode-tab small{color:#9ab097}
+html[data-theme="dark"] .pvp-mode-tab.active{background:#2f4933;border-color:#7aa875}
+html[data-theme="dark"] .pvp-mode-pill.m-kanji{background:#29412c;color:#bce3b7}
+html[data-theme="dark"] .pvp-mode-pill.m-vocabulary{background:#3a2b4d;color:#d9c2f7}
+html[data-theme="dark"] .pvp-mode-pill.m-bunpou{background:#47311e;color:#f6cfa9}
+@media(max-width:520px){.group-vocab-options{grid-template-columns:1fr}}
 html[data-theme="dark"] .online-hero{background:linear-gradient(135deg,#254229 0%,#325836 60%,#406e44 100%) !important;border-color:#4b764e !important}
 html[data-theme="dark"] .online-hero .primary{background:#eef8ea !important;color:#142817 !important}
 html[data-theme="dark"] .pvp-mini-stat{background:#202e23;border-color:#384d3b}

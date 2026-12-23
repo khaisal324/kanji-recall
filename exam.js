@@ -241,11 +241,10 @@ async function examSubmit(){
   try{
     let cur=window.examCurrent||{};
     let kana=normalize(answer);
-    let looksRomaji=/^[a-z'\- ]+$/.test(String(answer).trim().toLowerCase());
     let curValid=cur.reading?cur.reading.split(/[、,／/]/).map(normalize):[];
     let asRomaji=!!cur.reading&&answerMatches(answer,cur.reading);
     let send=kana;
-    if(looksRomaji||(asRomaji&&!curValid.includes(kana)))send=cur.reading.split(/[、,／/]/)[0];
+    if(asRomaji&&!curValid.includes(kana))send=cur.reading.split(/[、,／/]/)[0];
     let {data,error}=await client.rpc('kanji_race_submit',{p_room:examRoom,p_round:examState.round,p_answer:send});
     if(error)throw error;
     let fb=document.querySelector('#exFeedback');
