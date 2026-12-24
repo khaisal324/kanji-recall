@@ -132,7 +132,7 @@ function syncMobilePrefs(){
 }
 function setTheme(dark){document.documentElement.dataset.theme=dark?'dark':'light';themeButton.setAttribute('aria-pressed',String(dark));themeButton.setAttribute('aria-label',dark?'Aktifkan tema terang':'Aktifkan tema gelap');themeButton.innerHTML=dark?'☀ <span>Terang</span>':'☾ <span>Gelap</span>';try{localStorage.setItem('kanji_theme',dark?'dark':'light')}catch(e){}syncMobilePrefs()}
 let initialTheme='light';try{initialTheme=localStorage.getItem('kanji_theme')||'light'}catch(e){}setTheme(initialTheme==='dark');themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark');
-(document.querySelector('#quickStart')||{set onclick(v){}}).onclick=()=>{const count=selectedPool().length;if(!count){alert('Pilih setidaknya satu hari atau kategori terlebih dahulu.');return}const start=document.querySelector('#start');if(!start||start.disabled)return;let limit=$('#limit');if(!limit)return;limit.value=Math.min(5,count);start.click()};
+(document.querySelector('#quickStart')||{set onclick(v){}}).onclick=()=>{const count=selectedPool().length;if(!count){if(window.showToast)showToast('Pilih setidaknya satu hari atau kategori terlebih dahulu.','warn');else alert('Pilih setidaknya satu hari atau kategori terlebih dahulu.');return}const start=document.querySelector('#start');if(!start||start.disabled)return;let limit=$('#limit');if(!limit)return;limit.value=Math.min(5,count);start.click()};
 
 // Satu tombol "Ringan" mengatur animasi sekaligus mode hemat.
 const motionButton=document.querySelector('#animToggle');

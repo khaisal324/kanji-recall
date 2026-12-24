@@ -3,7 +3,8 @@
    Tidak dicatat ke leaderboard/statistik sesi. Mastery hanya di-update bila benar. */
 (function(){
   const KEY='kanji_learn_seen';
-  let learnQueue=[],learnIndex=0,learnLocked=false,learnAnswer='',learnSeen=[],learnRight=0,learnWrong=[],learnDays=[],learnStartAt=0,learnActive=false;
+  let learnQueue=[],learnIndex=0,learnLocked=false,learnAnswer='',learnSeen=[],learnRight=0,learnWrong=[],learnDays=[],learnStartAt=0,learnActive=false,learnNextTimer=null;
+  function clearLearnTimer(){if(learnNextTimer){clearTimeout(learnNextTimer);learnNextTimer=null}}
 
   function learnReadSeen(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){return{}}}
   function learnSaveSeen(map){try{localStorage.setItem(KEY,JSON.stringify(map))}catch(e){}}
@@ -36,7 +37,7 @@
     let foot0=document.querySelector('.learn-foot');
     if(foot0)foot0.classList.remove('is-hidden');
     let pool=learnPool();
-    if(!pool.length){alert('Pilih setidaknya satu hari atau kategori terlebih dahulu.');return}
+    if(!pool.length){if(window.showToast)showToast('Pilih setidaknya satu hari atau kategori terlebih dahulu.','warn');else alert('Pilih setidaknya satu hari atau kategori terlebih dahulu.');return}
     learnQueue=pool.slice().sort((a,b)=>learnScore(b)-learnScore(a));
     learnIndex=0;learnRight=0;learnWrong=[];learnLocked=false;learnActive=true;
     learnDays=[...new Set(learnQueue.map(q=>q.day))].sort((a,b)=>a-b);
@@ -46,10 +47,13 @@
     if(window.KanjiTrack)KanjiTrack('learn_start',{cards:learnQueue.length,days:learnDays.length});
     learnRender();
     if(window.applyLight)applyLight(localStorage.getItem('kanji_light')==='1',false);
-    }catch(err){console.error('learnStart',err);alert('Mode belajar gagal dimulai: '+err.message)}
+    }catch(err){console.error('learnStart',err);if(window.showToast)showToast('Mode belajar gagal dimulai: '+err.message,'bad');else alert('Mode belajar gagal dimulai: '+err.message)}
   }
 
   function learnShow(idx){
+    clearLearnTimer();
+    let card=document.querySelector('#learnCard');
+    if(card)card.classList.remove('card-correct','card-wrong');
     learnIndex=idx;
     let q=learnQueue[idx];
     let chip=document.querySelector('#learnDayChip');
@@ -107,7 +111,11 @@
   function learnPick(typed,answer,q){
     if(learnLocked)return;
     learnLocked=true;
+    clearLearnTimer();
     let ok=learnHira(typed)===learnHira(answer);
+    let card=document.querySelector('#learnCard');
+    if(card){card.classList.remove('card-correct','card-wrong');void card.offsetWidth;card.classList.add(ok?'card-correct':'card-wrong')}
+    if(window.playAnswerSound)window.playAnswerSound(ok);
     let box=document.querySelector('#learnOptions');
     if(box)box.querySelectorAll('.learn-opt').forEach(b=>{
       b.disabled=true;
@@ -128,7 +136,12 @@
     if(reading)reading.textContent=q.reading;
     if(meaning)meaning.textContent=q.meaning||'';
     let next=document.querySelector('#learnNext');
-    if(next)next.focus({preventScroll:true});
+    if(ok){
+      if(next)next.hidden=true;
+      learnNextTimer=setTimeout(()=>{if(learnActive&&learnLocked)learnNextCard()},900);
+    }else{
+      if(next){next.hidden=false;next.focus({preventScroll:true})}
+    }
   }
 
   function learnRender(){
@@ -138,18 +151,23 @@
   }
 
   function learnNextCard(){
+    clearLearnTimer();
     learnIndex++;
     if(learnIndex>=learnQueue.length){learnFinish();return}
     learnRender();
   }
 
   function learnSkip(){
+    clearLearnTimer();
     if(learnIndex<learnQueue.length-1){learnIndex++;learnRender()}
     else{learnFinish()}
   }
 
   function learnFinish(){
+    clearLearnTimer();
     learnActive=false;
+    let card0=document.querySelector('#learnCard');
+    if(card0)card0.classList.remove('card-correct','card-wrong');
     document.body.classList.remove('learn-mode');
     let secs=Math.max(1,Math.min(4*3600,Math.round((Date.now()-(learnStartAt||Date.now()))/1000))); // batasi agar durasi tak masuk akal tidak merusak rata-rata
     if(window.KanjiTrack)KanjiTrack('learn_finish',{right:learnRight,wrong:learnWrong.length,secs:secs,cards:learnQueue.length});
@@ -212,10 +230,13 @@
   }
 
   function learnExit(){
+    clearLearnTimer();
     learnActive=false;
     document.body.classList.remove('learn-mode');
     document.querySelector('.learn-foot')?.classList.remove('is-hidden');
-    show('setup');
+    let card=document.querySelector('#learnCard');
+    if(card)card.classList.remove('card-correct','card-wrong');
+    show('kanji');
     // Toggle tetap di posisi terakhir (Belajar), supaya Mulai berikutnya membuka kartu lagi.
   }
 
@@ -224,6 +245,11 @@
     if(next)next.onclick=learnNextCard;
     let skip=document.querySelector('#learnSkip');
     if(skip)skip.onclick=learnSkip;
+    let rep=document.querySelector('#learnReport');
+    if(rep)rep.onclick=()=>{
+      let q=learnQueue[learnIndex];
+      if(q&&window.openQuestionReport)openQuestionReport({mode:'learn',day:q.day,question:q.kanji+(q.meaning?' ('+q.meaning+')':''),expected:q.reading,userAnswer:''});
+    };
     let end=document.querySelector('#learnEnd');
     if(end)end.onclick=()=>{const msg=learnRight?'Akhiri sesi belajar? Progres belajar tidak masuk leaderboard.':'Akhiri sesi belajar?';if(confirm(msg))learnFinish()};
     let back=document.querySelector('#learnBack');
@@ -232,14 +258,16 @@
 
   // Toggle Kuis / Belajar
   function learnSetMode(mode){
+    let isLearn=mode==='learn';
     let q=document.querySelector('#modeQuiz'),l=document.querySelector('#modeLearn');
-    let hint=document.querySelector('#modeHint');
+    let hint=document.querySelector('#modeHint'),qs=document.querySelector('#quizOnlySettings'),st=document.querySelector('#start');
     if(q&&l){
-      let isLearn=mode==='learn';
       q.classList.toggle('active',!isLearn);l.classList.toggle('active',isLearn);
       q.setAttribute('aria-checked',String(!isLearn));l.setAttribute('aria-checked',String(isLearn));
     }
-    if(hint)hint.textContent=mode==='learn'
+    if(qs)qs.classList.toggle('hidden',isLearn);
+    if(st)st.innerHTML=isLearn?'Mulai belajar <span>↗</span>':'Mulai latihan <span>↗</span>';
+    if(hint)hint.textContent=isLearn
       ?'Mode belajar: kartu kanji + pilihan cara baca. Tanpa timer, tanpa nilai, tidak masuk leaderboard.'
       :'Kuis: kamu mengetik jawaban dan mendapat nilai. Mode Belajar memakai materi yang sama, tanpa timer.';
     try{localStorage.setItem('kanji_session_mode',mode)}catch(e){}

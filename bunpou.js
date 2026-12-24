@@ -1,6 +1,6 @@
 // Mode Bunpou (Pola Kalimat Minna no Nihongo 1, Bab 1-25) — selaras dengan Kanji & Kotoba.
 let bSelected=1,bMood='serious',bDial=null,bQueue=[],bIndex=0,bAnswers=[],bClock=null,bEnd=0,bTime=0,bAnswered=false,bStartedAt=0,bFinishing=false,bNextTimer=null;
-let bTimeMode='total',bTotalVal=300,bTotalDeadline=null,bTotalInterval=null,bEndedByTotal=false,bAutoCheck=null;
+let bTimeMode='total',bTotalVal=300,bTotalDeadline=null,bTotalInterval=null,bEndedByTotal=false,bEndedEarly=false,bAutoCheck=null;
 window.bunpouActive=false;
 const bbox=document.querySelector('#bunpou');let bunpouLoading=null;
 
@@ -9,7 +9,7 @@ function bLoadData(){
   if(bunpouLoading)return bunpouLoading;
   bunpouLoading=new Promise((ok,bad)=>{
     let sc=document.createElement('script');
-    sc.src='bunpou-data.js?v=59';
+    sc.src='bunpou-data.js?v=61';
     sc.onload=()=>ok();
     sc.onerror=()=>{bunpouLoading=null;bad(new Error('Data bunpou gagal dimuat. Periksa koneksi.'))};
     document.head.append(sc);
@@ -78,8 +78,8 @@ function bMatches(typed,q){
   });
 }
 
-function bStop(){
-  if(window.bunpouActive&&!bFinishing&&window.cloudRecordAbandoned){
+function bStop(skipAbandon){
+  if(!skipAbandon&&window.bunpouActive&&!bFinishing&&window.cloudRecordAbandoned){
     window.cloudRecordAbandoned({
       mode:'bunpou',
       date:new Date().toISOString(),
@@ -101,7 +101,7 @@ function bStop(){
 }
 
 function openBunpou(presetBab){
-  if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
+  if(window.pvpActive){if(window.showToast)showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');else alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
   if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji? Progres sesi tidak akan disimpan.'))return;stop()}
   if(window.vocabActive){if(!confirm('Akhiri sesi kosakata? Progres sesi ini tidak disimpan.'))return;if(typeof vStop==='function')vStop()}
   bStop();
@@ -242,10 +242,15 @@ function bUpdateTotalClock(){
 function bEndTotal(){
   if(bFinishing)return;
   bEndedByTotal=true;
-  clearInterval(bClock);bClock=null;
-  clearTimeout(bNextTimer);bNextTimer=null;
-  clearInterval(bTotalInterval);bTotalInterval=null;
+  bStop(true);
   for(let i=bAnswers.length;i<bQueue.length;i++)bAnswers.push({q:bQueue[i],ok:false,timeout:true,typed:'',unanswered:true});
+  bFinish();
+}
+function bEndEarly(){
+  if(bFinishing)return;
+  bEndedEarly=true;
+  bStop(true);
+  for(let i=bAnswers.length;i<bQueue.length;i++)bAnswers.push({q:bQueue[i],ok:false,timeout:false,typed:'',unanswered:true});
   bFinish();
 }
 
@@ -255,7 +260,7 @@ function bStart(){
   let n=bCalcCount(pool.length);
   bQueue=shuffle([...pool]).slice(0,n);
   bStartedAt=Date.now();
-  bIndex=0;bAnswers=[];bFinishing=false;bEndedByTotal=false;
+  bIndex=0;bAnswers=[];bFinishing=false;bEndedByTotal=false;bEndedEarly=false;
   let qSec=bTimeMode==='question'?(bTime||20):0;
   bTime=qSec;
   bTotalDeadline=bTimeMode==='total'?performance.now()+bTotalVal*1000:null;
@@ -286,7 +291,7 @@ function bQuestion(){
       <div id="bAnswer"></div>
     </div>`;
   bbox.querySelector('.bunpou-question').textContent=q.indonesian;
-  document.querySelector('#bQuit').onclick=()=>{if(confirm('Akhiri sesi ini? Progres sesi tidak akan disimpan.'))bSetup()};
+  document.querySelector('#bQuit').onclick=()=>{if(confirm('Akhiri sesi sekarang? Timer dimatikan, soal tersisa dihitung salah, dan hasil langsung ditampilkan.'))bEndEarly()};
   let field=document.querySelector('#bTyped');
   function checkAuto(){
     if(bAnswered||bFinishing)return;
@@ -442,13 +447,13 @@ async function bFinish(){
     <div><span>Materi</span><b>Bab ${babsArr.join(', ')}</b></div>
   </div></div>`;
   let missed=bAnswers.filter(a=>!a.ok);
-  let reviewHtml=(missed.length?'<h3>Frasa untuk diulang</h3>':'')+missed.map(a=>`<div class="review-row"><b>${bEsc(a.q.indonesian)}</b><span>${bEsc(a.q.answer)}${a.unanswered?' · belum dijawab':a.timeout?' · waktu habis':a.typed?' · jawabanmu: '+bEsc(a.typed):''}</span></div>`).join('');
+  let reviewHtml=(missed.length?'<h3>Frasa untuk diulang</h3>':'')+missed.map((a,i)=>`<div class="review-row"><div class="review-row-info"><b>${bEsc(a.q.indonesian)}</b><span>${bEsc(a.q.answer)}${a.unanswered?' · belum dijawab':a.timeout?' · waktu habis':a.typed?' · jawabanmu: '+bEsc(a.typed):''}</span></div><button type="button" class="report-btn" data-brep="${i}" title="Laporkan kesalahan soal ini">⚑</button></div>`).join('');
 
   bbox.innerHTML=`<button class="back" id="bResBack" type="button">← Kembali ke pengaturan</button>
     <div class="card quiz-card">
       <div class="eyebrow" style="justify-content:center">✦ &nbsp; SESI BUNPOU SELESAI</div>
-      <h2 style="font:32px Georgia,serif;font-weight:400">${bEndedByTotal?'Waktu sesi habis':'Kerja bagus!'}</h2>
-      <p class="quiz-prompt">${bEndedByTotal?'Soal yang belum dijawab dihitung salah.':'Pola kalimat makin menempel dengan latihan rutin.'}</p>
+      <h2 style="font:32px Georgia,serif;font-weight:400">${bEndedByTotal?'Waktu sesi habis':bEndedEarly?'Sesi diakhiri':'Kerja bagus!'}</h2>
+      <p class="quiz-prompt">${bEndedByTotal||bEndedEarly?'Soal yang belum dijawab dihitung salah.':'Pola kalimat makin menempel dengan latihan rutin.'}</p>
       <div class="result-number">${correct} / ${bAnswers.length}</div>
       <p class="quiz-prompt">jawaban benar · ${bAnswers.length-correct} perlu diulang</p>
       <div class="session-summary">
@@ -470,14 +475,20 @@ async function bFinish(){
         <button class="primary" id="bAgain" type="button">Latihan lagi ↗</button>
         <button class="secondary" id="bHome" type="button">Ubah pengaturan</button>
       </div>
+      <div class="ad-slot hidden" data-ad-slot="result"></div>
     </div>`;
+  if(window.mountAllAdSlots)window.mountAllAdSlots();
   document.querySelector('#bResBack').onclick=document.querySelector('#bHome').onclick=bSetup;
   document.querySelector('#bAgain').onclick=()=>bStart();
+  bbox.querySelectorAll('[data-brep]').forEach(btn=>btn.onclick=()=>{
+    let a=missed[Number(btn.dataset.brep)];
+    if(a&&window.openQuestionReport)openQuestionReport({mode:'bunpou',day:a.q.bab,question:a.q.indonesian,expected:a.q.answer,userAnswer:a.typed||''});
+  });
 }
 
 let _nb=document.querySelector('#navBunpou');if(_nb)_nb.onclick=()=>openBunpou();
 let _mb=document.querySelector('#mobileBunpou');if(_mb)_mb.onclick=()=>openBunpou();
-for(const id of ['navHome','navKanji','navVocab','navBunpou','navLibrary','navStudy','navPvp','navLeaderboard','mobileHome','mobilePvp','mobileKanji','mobileVocab','mobileBunpou','mobileLibrary','mobileStudy','mobileExam','mobileLeaderboard']){
+for(const id of ['navHome','navKanji','navVocab','navBunpou','navLibrary','navStudy','navPvp','navLeaderboard','navShop','coinBadge','mobileHome','mobilePvp','mobileKanji','mobileVocab','mobileBunpou','mobileLibrary','mobileStudy','mobileExam','mobileLeaderboard','mobileShop']){
   let el=document.getElementById(id);
   if(el)el.addEventListener('click',e=>{
     if(!window.bunpouActive)return;

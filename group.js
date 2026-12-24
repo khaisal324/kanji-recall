@@ -376,7 +376,7 @@ async function groupLoadBadges(){let slot=document.querySelector('#raceOpponentB
 // Ringkasan sesi tanding grup: jam selesai dan waktu yang ditempuh.
 function groupSummary(d){try{
   if(!sessionStorage.getItem('race_summary_'+groupRoom)){try{sessionStorage.setItem('race_summary_'+groupRoom,JSON.stringify({started_at:new Date(Date.now()-(d.total||1)*(d.seconds||30)*1000).toISOString()}))}catch(e){}}
-  if(d.status!=='finished')return;let key='race_summary_'+groupRoom;
+  if(d.status!=='finished')return;if(window.claimShopReward&&groupRoom)window.claimShopReward('pvp',groupRoom,d.winner_me?1:0);let key='race_summary_'+groupRoom;
   let ended=new Date();let store=null;
   try{store=JSON.parse(sessionStorage.getItem(key)||'null')}catch(e){}
   if(!store){store={started_at:new Date(Date.now()-(d.total||1)*(d.seconds||30)*1000).toISOString(),ended_at:ended.toISOString()};try{sessionStorage.setItem(key,JSON.stringify(store))}catch(e){}}else if(!store.ended_at){store.ended_at=ended.toISOString();try{sessionStorage.setItem(key,JSON.stringify(store))}catch(e){}}

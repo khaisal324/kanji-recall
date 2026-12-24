@@ -5,7 +5,7 @@ function shiftDateStr(iso,delta){let d=new Date(iso+'T00:00:00Z');d.setUTCDate(d
 function fmtBoardDayLabel(iso){return new Date(iso+'T00:00:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
 
 function openLeaderboard(){
-  if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
+  if(window.pvpActive){if(window.showToast)showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');else alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
   if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan? Progres sesi tidak akan disimpan.'))return;stop()}
   show('leaderboard');activateNav('leaderboard');clearTimeout(boardMidnightTimer);
   let token=++boardToken;boardSelectedDay=null;
@@ -60,10 +60,7 @@ function openLeaderboard(){
         <p class="board-disclaimer">Jika tidak dicentang, profil tidak muncul di peringkat dan badge tidak terlihat oleh lawan PvP. Menyimpan profil tidak mengubah akun atau email.</p>
         <div class="badge-collection"><div class="eyebrow muted">KOLEKSI PENCAPAIAN</div><h3>Badge saya</h3><div id="myBadgeList">Memuat badge…</div></div>
       </aside>
-    </div>
-    <div id="teacherSlot"></div>
-    <div id="boardAdminSlot"></div>
-    <div id="insightsSlot"></div>`;
+    </div>`;
 
   document.querySelector('#boardBack').onclick=boardHome;
   document.querySelector('#boardRefresh').onclick=()=>loadBoard(token,boardSelectedDay);
@@ -73,9 +70,6 @@ function openLeaderboard(){
   loadBoard(token,null);
   loadMyBadges(token);
   scheduleBoardMidnight(token);
-  loadTeacherPanel(token);
-  loadAdminPanel(token);
-  loadInsights(token);
 }
 
 function wireBoardDateControls(token){
@@ -148,6 +142,7 @@ async function loadTeacherPanel(token){
     let {data,error}=await client.rpc('kanji_teacher_groups');if(error)throw error;
     if(token!==boardToken||!slot.isConnected)return;
     if(!data||!data.is_teacher){slot.innerHTML='';return}
+    if(window.setAdStaffStatus)window.setAdStaffStatus(true);
     let groups=Array.isArray(data.groups)?data.groups:[];
     if(!groups.length){
       slot.innerHTML=`<section class="card board-admin teacher-panel"><div class="board-admin-head"><div><div class="eyebrow muted">KHUSUS GURU</div><h2 class="pvp-title">Rapor Siswa <span>✳</span></h2></div><span class="board-admin-tag">Guru</span></div><p class="board-explain">Akun Anda memiliki akses guru, tetapi belum menjadi ketua/admin di Grup Belajar mana pun. Buka menu <b>Grup belajar</b> untuk membuat atau mengelola grup kelas.</p></section>`;
@@ -465,7 +460,7 @@ async function loadTeacherPanel(token){
     }
 
     function exportTeacherExcel(){
-      if(!state.report){alert('Data rapor belum dimuat.');return}
+      if(!state.report){if(window.showToast)showToast('Data rapor belum dimuat.','warn');else alert('Data rapor belum dimuat.');return}
       let gName=String(state.report.group?.name||'grup').replace(/[^A-Za-z0-9_-]+/g,'-').slice(0,30);
       let isFilteredMateri=state.materi&&state.materi!=='all';
       let mTag=isFilteredMateri?('-'+String(materiKeyLabel(state.materi)).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')):'';
@@ -532,7 +527,7 @@ async function loadTeacherPanel(token){
       }).catch(()=>{
         // Fallback CSV jika pustaka Excel gagal dimuat
         let rows=stuRows.length?stuRows:sesRows;
-        if(!rows.length){alert('Tidak ada data untuk diunduh.');return}
+        if(!rows.length){if(window.showToast)showToast('Tidak ada data untuk diunduh.','warn');else alert('Tidak ada data untuk diunduh.');return}
         let cols=Object.keys(rows[0]);
         let csv=[cols.join(',')].concat(rows.map(r=>cols.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n');
         let blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});
@@ -554,48 +549,98 @@ async function loadTeacherPanel(token){
   }catch(e){if(token===boardToken&&slot.isConnected)slot.innerHTML=''}
 }
 
-async function loadInsights(token){
+async function loadInsights(token,daysOpt){
   let slot=document.querySelector('#insightsSlot');if(!slot)return;
+  let curDays=Number(daysOpt)||30;
   try{
-    let {data,error}=await client.rpc('kanji_analytics_overview',{p_days:30});if(error)throw error;
+    let {data,error}=await client.rpc('kanji_analytics_overview',{p_days:curDays});if(error)throw error;
     if(token!==boardToken||!slot.isConnected)return;
-    let f=data.funnel||{},fb=data.feedback||{},ret=data.retention||{};
-    let bars=(data.per_day||[]).slice(-14);
+    let f=data.funnel||{},fb=data.feedback||{},ret=data.retention||{},tr=data.traffic||{};
+    let bars=(data.per_day||[]).slice(-(curDays<=14?14:30));
     let max=Math.max(1,...bars.map(b=>Number(b.devices)||0));
+    let hours=Array.isArray(tr.hourly_wib)?tr.hourly_wib:[];
+    let hMax=Math.max(1,...hours.map(x=>Number(x.n)||0));
+    let sources=Array.isArray(tr.sources)?tr.sources:[];
+    let devSplit=Array.isArray(tr.devices_split)?tr.devices_split:[];
+    let osSplit=Array.isArray(tr.os_split)?tr.os_split:[];
+    let screens=Array.isArray(data.screens)?data.screens:[];
     let btn=(data.buttons||[]).slice(0,10);
     let total=Number(data.clicks)||0;
+    const screenNames={setup:'Beranda',kanji:'Kanji',vocab:'Kotoba',bunpou:'Bunpou',quiz:'Kuis',results:'Hasil',pvp:'PvP',leaderboard:'Peringkat',studyGroup:'Grup Belajar',library:'Pustaka',shop:'Toko Koin',learn:'Mode Belajar',exam:'Mode Ujian',listening:'Listening'};
+    let devTotal=Math.max(1,devSplit.reduce((s,x)=>s+(Number(x.n)||0),0));
     slot.innerHTML=`<section class="card board-admin insights">
-      <div class="board-admin-head"><div><div class="eyebrow muted">STATISTIK PEMAKAIAN · 30 HARI</div><h2 class="pvp-title">Insight <span>✳</span></h2></div><span class="board-admin-tag">Admin</span></div>
-      <div class="insight-grid">
-        <div><b>${Number(data.dau)||0}</b><small>PENGGUNA HARI INI</small></div>
-        <div><b>${Number(data.wau)||0}</b><small>7 HARI TERAKHIR</small></div>
-        <div><b>${fmtSec(data.active_avg_s)}</b><small>DURASI AKTIF RATA-RATA</small></div>
+      <div class="board-admin-head">
+        <div>
+          <div class="eyebrow muted">TRAFFIC &amp; ANALITIK WEBSITE · ${curDays} HARI</div>
+          <h2 class="pvp-title">Traffic &amp; Insight <span>✳</span></h2>
+        </div>
+        <div class="insight-head-right">
+          <span class="live-pill"><i class="live-dot"></i> ${Number(data.online_now)||0} aktif (15 mnt)</span>
+          <span class="board-admin-tag">Admin</span>
+        </div>
+      </div>
+      <div class="insight-range-bar">
+        <div class="rep-filters">
+          <button type="button" class="board-day-chip ${curDays===7?'active':''}" data-idays="7">7 hari</button>
+          <button type="button" class="board-day-chip ${curDays===30?'active':''}" data-idays="30">30 hari</button>
+          <button type="button" class="board-day-chip ${curDays===90?'active':''}" data-idays="90">90 hari</button>
+        </div>
+        <button type="button" class="text-btn" id="insightRefresh">↻ Perbarui</button>
+      </div>
+      <div class="insight-grid insight-grid-6">
+        <div><b>${Number(data.dau)||0}</b><small>HARI INI (DAU)</small></div>
+        <div><b>${Number(data.wau)||0}</b><small>7 HARI (WAU)</small></div>
+        <div><b>${Number(data.mau)||0}</b><small>30 HARI (MAU)</small></div>
+        <div><b>${Number(data.total_users)||0}</b><small>AKUN (+${Number(data.new_users_7d)||0} / 7H)</small></div>
+        <div><b>${fmtSec(data.active_avg_s)}</b><small>DURASI AKTIF</small></div>
         <div><b>${Number(data.sessions)||0}</b><small>SESI SELESAI</small></div>
       </div>
-      <div class="insight-chart"><div class="eyebrow muted">PENGGUNA UNIK PER HARI</div>
-        <div class="insight-bars">${bars.map(b=>`<div class="ib"><span style="height:${Math.max(4,Math.round((Number(b.devices)||0)/max*46))}px" title="${b.day}: ${b.devices}"></span><small>${String(b.day).slice(8)}</small></div>`).join('')||'<p class="hint">Belum ada data.</p>'}</div>
+      <div class="insight-chart">
+        <div class="eyebrow muted">TRAFFIC PENGUNJUNG UNIK PER HARI (WIB)</div>
+        <div class="insight-bars">${bars.map(b=>`<div class="ib"><span style="height:${Math.max(4,Math.round((Number(b.devices)||0)/max*54))}px" title="${b.day}: ${b.devices} perangkat · ${b.events||0} aktivitas"></span><small>${String(b.day).slice(8)}</small></div>`).join('')||'<p class="hint">Belum ada data.</p>'}</div>
+      </div>
+      <div class="insight-chart">
+        <div class="eyebrow muted">JAM RAMAI PENGUNJUNG (WIB · 00–23)</div>
+        <div class="insight-bars insight-hours">${hours.map(x=>`<div class="ib"><span style="height:${Math.max(3,Math.round((Number(x.n)||0)/hMax*44))}px" title="Jam ${String(x.h).padStart(2,'0')}:00 WIB — ${x.n} perangkat"></span><small>${x.h%3===0?String(x.h).padStart(2,'0'):''}</small></div>`).join('')}</div>
       </div>
       <div class="insight-cols">
-        <div><div class="eyebrow muted">FUNNEL</div>
+        <div>
+          <div class="eyebrow muted">SUMBER TRAFFIC (REFERRER)</div>
+          <ul class="insight-list">${sources.length?sources.map(s=>`<li><span>${escapeBoard(String(s.src))}</span><b>${Number(s.n)}</b></li>`).join(''):'<li><span class="muted">Mulai tercatat setelah pembaruan ini</span><b>—</b></li>'}</ul>
+          <div class="eyebrow muted" style="margin-top:12px">PERANGKAT &amp; OS</div>
+          <ul class="insight-list">${devSplit.map(d=>`<li><span>${escapeBoard(String(d.type))}</span><b>${Number(d.n)} (${Math.round((Number(d.n)||0)/devTotal*100)}%)</b></li>`).join('')}${osSplit.length?osSplit.slice(0,4).map(o=>`<li><span class="muted">OS: ${escapeBoard(String(o.os))}</span><b>${Number(o.n)}</b></li>`).join(''):''}</ul>
+        </div>
+        <div>
+          <div class="eyebrow muted">HALAMAN TERPOPULER</div>
+          <ul class="insight-list">${screens.length?screens.slice(0,8).map(s=>`<li><span>${escapeBoard(screenNames[s.name]||s.name)}</span><b>${Number(s.n)}</b></li>`).join(''):'<li><span class="muted">Belum ada data halaman</span><b>—</b></li>'}</ul>
+        </div>
+      </div>
+      <div class="insight-cols" style="margin-top:14px">
+        <div><div class="eyebrow muted">FUNNEL BELAJAR</div>
           <ul class="insight-list">
             <li><span>Kuis dimulai</span><b>${Number(f.start)||0}</b></li>
             <li><span>Kuis selesai</span><b>${Number(f.finish)||0}</b></li>
             <li><span>Belajar dimulai</span><b>${Number(f.learn)||0}</b></li>
             <li><span>Belajar selesai</span><b>${Number(f.learn_finish)||0}</b></li>
-            <li><span>PvP dibuka (bukan pertandingan dimulai)</span><b>${Number(f.pvp)||0}</b></li>
+            <li><span>PvP dibuka</span><b>${Number(f.pvp)||0}</b></li>
           </ul></div>
-        <div><div class="eyebrow muted">RETENSI</div>
-          <ul class="insight-list"><li><span>Kembali hari ke-1</span><b>${ret.d1||0}%</b></li><li><span>Kembali hari ke-7</span><b>${ret.d7||0}%</b></li></ul>
-          <div class="eyebrow muted" style="margin-top:12px">RATING</div>
-          <ul class="insight-list"><li><span>Rata-rata</span><b>${fb.avg||0} / 5</b></li><li><span>Jumlah masukan</span><b>${Number(fb.count)||0}</b></li></ul>
+        <div><div class="eyebrow muted">RETENSI &amp; RATING</div>
+          <ul class="insight-list">
+            <li><span>Kembali hari ke-1</span><b>${ret.d1||0}%</b></li>
+            <li><span>Kembali hari ke-7</span><b>${ret.d7||0}%</b></li>
+            <li><span>Rating rata-rata</span><b>${fb.avg||0} / 5 (${Number(fb.count)||0})</b></li>
+            <li><span>Total aktivitas (${curDays}h)</span><b>${(Number(data.events)||0).toLocaleString('id-ID')}</b></li>
+          </ul>
         </div>
       </div>
       <div class="insight-buttons"><div class="eyebrow muted">TOMBOL PALING SERING DIPENCET</div>
         ${btn.length?btn.map(b=>`<div class="ib-row"><span>${escapeBoard(String(b.id))}</span><b>${Number(b.n)}</b></div>`).join(''):'<p class="hint">Belum ada klik tercatat.</p>'}
-        <p class="hint">${total} klik tombol tercatat dalam 30 hari. Tombol tanpa bar kemungkinan jarang/tidak pernah dipakai.</p>
+        <p class="hint">${total.toLocaleString('id-ID')} klik tombol tercatat dalam ${curDays} hari terakhir.</p>
       </div>
-      <p class="board-explain">Durasi aktif hanya menghitung saat tab terlihat. Data dikirim tanpa email; pengguna bisa mematikan di menu Akun.</p>
+      <p class="board-explain">Zona waktu grafik: WIB (Asia/Jakarta). Durasi aktif hanya menghitung saat tab terlihat; data anonim tanpa email.</p>
     </section>`;
+    slot.querySelectorAll('[data-idays]').forEach(b=>b.onclick=()=>loadInsights(token,Number(b.dataset.idays)));
+    let rf=slot.querySelector('#insightRefresh');if(rf)rf.onclick=()=>loadInsights(token,curDays);
   }catch(e){if(token===boardToken&&slot.isConnected)slot.innerHTML=''}
 }
 
@@ -690,6 +735,110 @@ async function loadBoard(token,dayStr){
   }catch(e){if(token===boardToken&&list.isConnected)list.textContent='Leaderboard belum bisa dimuat: '+e.message}
 }
 document.querySelector('#navLeaderboard').onclick=openLeaderboard;document.querySelector('#mobileLeaderboard').onclick=openLeaderboard;
+
+function closeMoreSheet(){
+  let ms=document.getElementById('mobileMoreSheet'),mb=document.getElementById('mobileMoreBackdrop'),mbtn=document.getElementById('mobileMore');
+  if(ms)ms.classList.add('hidden');if(mb)mb.classList.add('hidden');if(mbtn)mbtn.setAttribute('aria-expanded','false');
+}
+
+async function openTeacherDash(){
+  if(window.pvpActive){if(window.showToast)showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');return}
+  if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji?'))return;stop()}
+  if(window.vocabActive){if(!confirm('Akhiri sesi kosakata?'))return;if(typeof vStop==='function')vStop()}
+  if(window.bunpouActive){if(!confirm('Akhiri sesi bunpou?'))return;if(typeof bStop==='function')bStop()}
+  closeMoreSheet();
+  show('teacherDash');
+  if(typeof activateNav==='function')activateNav('teacher');
+  const box=document.getElementById('teacherDash');
+  if(!box)return;
+  const token=++boardToken;
+  box.innerHTML=`<button class="back" id="teacherBack" type="button">← Kembali ke beranda</button>
+    <div class="eyebrow"><span></span> RUANG PENGAJAR <i>✦</i></div>
+    <h1>Rapor<br><em>Aktivitas Siswa.</em></h1>
+    <p class="subtitle">Pantau nilai tertinggi per materi, detail attempt, dan unduh rapor Excel untuk grup kelasmu.</p>
+    <div id="teacherSlot"><div class="card"><p class="hint" style="margin:0">Memuat rapor siswa…</p></div></div>`;
+  document.getElementById('teacherBack').onclick=boardHome;
+  await loadTeacherPanel(token);
+  const slot=document.getElementById('teacherSlot');
+  if(token===boardToken&&slot&&!slot.innerHTML.trim()){
+    slot.innerHTML='<div class="card"><p class="pvp-error">Halaman ini khusus untuk akun Guru.</p></div>';
+  }
+}
+
+let adminDashTab='traffic';
+async function openAdminDash(initialTab){
+  if(window.pvpActive){if(window.showToast)showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');return}
+  if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji?'))return;stop()}
+  if(window.vocabActive){if(!confirm('Akhiri sesi kosakata?'))return;if(typeof vStop==='function')vStop()}
+  if(window.bunpouActive){if(!confirm('Akhiri sesi bunpou?'))return;if(typeof bStop==='function')bStop()}
+  closeMoreSheet();
+  if(initialTab)adminDashTab=initialTab;
+  show('adminDash');
+  if(typeof activateNav==='function')activateNav('admin');
+  const box=document.getElementById('adminDash');
+  if(!box)return;
+  const token=++boardToken;
+  box.innerHTML=`<button class="back" id="adminBack" type="button">← Kembali ke beranda</button>
+    <div class="eyebrow"><span></span> KHUSUS PENGELOLA WEBSITE <i>✦</i></div>
+    <h1>Panel<br><em>Admin.</em></h1>
+    <div class="card"><p class="hint" style="margin:0">Memeriksa hak akses admin…</p></div>`;
+  document.getElementById('adminBack').onclick=boardHome;
+
+  try{
+    const [aRes,rRes]=await Promise.all([
+      client.rpc('kanji_board_status'),
+      client.rpc('kanji_reports_list',{p_status:'open',p_limit:1}).catch(()=>({data:null}))
+    ]);
+    if(token!==boardToken||!box.isConnected)return;
+    const isAdmin=!!(aRes?.data?.admin);
+    const openReports=Number(rRes?.data?.open_count||0);
+    if(!isAdmin){
+      box.innerHTML=`<button class="back" id="adminBack" type="button">← Kembali ke beranda</button>
+        <div class="card"><p class="pvp-error">Halaman ini khusus untuk Admin website.</p></div>`;
+      document.getElementById('adminBack').onclick=boardHome;
+      return;
+    }
+
+    function renderDash(){
+      box.innerHTML=`<button class="back" id="adminBack" type="button">← Kembali ke beranda</button>
+        <div class="eyebrow"><span></span> KHUSUS PENGELOLA WEBSITE <i>✦</i></div>
+        <h1>Panel<br><em>Admin.</em></h1>
+        <p class="subtitle">Pantau traffic masuk, tindak lanjuti laporan kesalahan soal, dan kelola papan peringkat.</p>
+        <div class="admin-tabs" role="tablist">
+          <button type="button" class="admin-tab ${adminDashTab==='traffic'?'active':''}" data-atab="traffic" role="tab" aria-selected="${adminDashTab==='traffic'}">📈 Traffic &amp; Insight</button>
+          <button type="button" class="admin-tab ${adminDashTab==='reports'?'active':''}" data-atab="reports" role="tab" aria-selected="${adminDashTab==='reports'}">⚑ Laporan Soal <span id="dashRepBadge" class="report-badge ${openReports>0?'':'hidden'}">${openReports}</span></button>
+          <button type="button" class="admin-tab ${adminDashTab==='control'?'active':''}" data-atab="control" role="tab" aria-selected="${adminDashTab==='control'}">⚙️ Kontrol Papan</button>
+        </div>
+        <div id="adminTabHost"></div>`;
+      document.getElementById('adminBack').onclick=boardHome;
+      box.querySelectorAll('[data-atab]').forEach(b=>b.onclick=()=>{adminDashTab=b.dataset.atab;renderDash()});
+      const host=document.getElementById('adminTabHost');
+      if(adminDashTab==='traffic'){
+        host.innerHTML='<div id="insightsSlot"><div class="card"><p class="hint" style="margin:0">Memuat data traffic &amp; insight…</p></div></div>';
+        loadInsights(token);
+      }else if(adminDashTab==='reports'){
+        host.innerHTML='<section class="card board-admin"><div class="board-admin-head"><div><div class="eyebrow muted">MASUKAN KUALITAS SOAL</div><h2 class="pvp-title">Laporan Kesalahan Soal <span>✳</span></h2></div><span class="board-admin-tag">Admin</span></div><div id="dashReportsBody"></div></section>';
+        if(window.renderQuestionReportsTab)window.renderQuestionReportsTab(document.getElementById('dashReportsBody'),document.getElementById('dashRepBadge'));
+      }else if(adminDashTab==='control'){
+        host.innerHTML='<div id="boardAdminSlot"><div class="card"><p class="hint" style="margin:0">Memuat kontrol papan…</p></div></div>';
+        loadAdminPanel(token);
+      }
+    }
+    renderDash();
+  }catch(e){
+    if(token===boardToken&&box.isConnected){
+      box.innerHTML=`<button class="back" id="adminBack" type="button">← Kembali ke beranda</button><div class="card"><p class="pvp-error">Gagal memuat panel admin: ${escapeBoard(e.message||e)}</p></div>`;
+      document.getElementById('adminBack').onclick=boardHome;
+    }
+  }
+}
+window.openTeacherDash=openTeacherDash;
+window.openAdminDash=openAdminDash;
+let _nt=document.getElementById('navTeacher');if(_nt)_nt.onclick=()=>openTeacherDash();
+let _mt=document.getElementById('mobileTeacher');if(_mt)_mt.onclick=()=>openTeacherDash();
+let _na=document.getElementById('navAdmin');if(_na)_na.onclick=()=>openAdminDash();
+let _ma=document.getElementById('mobileAdmin');if(_ma)_ma.onclick=()=>openAdminDash();
+window['__ready_leaderboard.js']=true;
 
 function scheduleBoardMidnight(token){clearTimeout(boardMidnightTimer);let shifted=Date.now()+7*3600000;let wait=86400000-(shifted%86400000)+1000;boardMidnightTimer=setTimeout(()=>{if(token===boardToken&&!boardPage.classList.contains("hidden")){if(!boardSelectedDay)loadBoard(token,null);scheduleBoardMidnight(token)}},wait)}
 

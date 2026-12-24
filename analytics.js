@@ -22,16 +22,37 @@
   let queue=[],flushTimer=null,baseProps=null,sending=false;
   function screenName(){
     let vis=null;
-    ['setup','quiz','results','library','vocab','pvp','leaderboard','studyGroup','exam','learn','listening'].forEach(x=>{
+    ['setup','kanji','quiz','results','library','vocab','bunpou','pvp','leaderboard','studyGroup','exam','learn','listening','shop','teacherDash','adminDash'].forEach(x=>{
       let n=document.getElementById(x);if(n&&!n.classList.contains('hidden'))vis=x;
     });
     return vis||'setup';
+  }
+  function detectOS(){
+    let ua=navigator.userAgent||'';
+    if(/android/i.test(ua))return 'Android';
+    if(/iphone|ipad|ipod/i.test(ua))return 'iOS';
+    if(/windows/i.test(ua))return 'Windows';
+    if(/mac os x|macintosh/i.test(ua))return 'macOS';
+    if(/linux/i.test(ua))return 'Linux';
+    return 'Lainnya';
+  }
+  function detectRef(){
+    try{
+      let sp=new URLSearchParams(location.search);
+      let utm=sp.get('utm_source')||sp.get('ref');
+      if(utm)return String(utm).slice(0,48);
+      if(document.referrer){
+        let u=new URL(document.referrer);
+        if(u.hostname&&u.hostname!==location.hostname)return u.hostname.replace(/^www\./,'').slice(0,48);
+      }
+    }catch(e){}
+    return 'Langsung';
   }
   function token(){try{let raw=localStorage.getItem('sb-fgvvlklmqlkplgayvnwr-auth-token');if(!raw)return SB_ANON;return JSON.parse(raw).access_token||SB_ANON}catch(e){return SB_ANON}}
   function base(){
     if(baseProps)return baseProps;
     baseProps={lang:navigator.language||'',w:window.innerWidth,dpr:Math.round((window.devicePixelRatio||1)*10)/10,
-      dark:document.documentElement.getAttribute('data-theme')==='dark'};
+      os:detectOS(),dark:document.documentElement.getAttribute('data-theme')==='dark'};
     return baseProps;
   }
 
@@ -219,6 +240,7 @@
   window.KanjiTrack=track;
   window.KanjiSurvey=maybeSurvey;
   track('app_open',{screen:screenName(),new:!localStorage.getItem('kanji_seen_before')});
+  track('visit',{ref:detectRef(),screen:screenName(),sid:sid});
   try{localStorage.setItem('kanji_seen_before','1')}catch(e){}
   let mounted=false;
   function boot(){if(mounted)return;mounted=true;watchScreen();mountPref()}

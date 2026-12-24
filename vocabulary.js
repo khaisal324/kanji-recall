@@ -1,6 +1,6 @@
 // Mode kosakata (Kotoba) — selaras dengan layout, pengaturan waktu, hasil, dan format data Kanji.
 let vSelected=new Set([1]),vMood='serious',vDial=null,vQueue=[],vIndex=0,vAnswers=[],vClock=null,vEnd=0,vTime=0,vAnswered=false,vStartedAt=0,vFinishing=false,vNextTimer=null;
-let vTimeMode='total',vTotalVal=300,vTotalDeadline=null,vTotalInterval=null,vEndedByTotal=false,vLimitVal=0;
+let vTimeMode='total',vTotalVal=300,vTotalDeadline=null,vTotalInterval=null,vEndedByTotal=false,vEndedEarly=false,vLimitVal=0;
 window.vocabActive=false;
 const vbox=document.querySelector('#vocab');let vDays=[],vocabLoading=null;
 
@@ -10,8 +10,8 @@ const vKey=q=>'vocab:'+q.day+':'+q.number;
 const vEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function vPool(){return (window.VOCAB_DATA||[]).filter(q=>vSelected.has(q.day))}
 
-function vStop(){
-  if(window.vocabActive&&!vFinishing&&window.cloudRecordAbandoned){
+function vStop(skipAbandon){
+  if(!skipAbandon&&window.vocabActive&&!vFinishing&&window.cloudRecordAbandoned){
     window.cloudRecordAbandoned({
       mode:'vocabulary',
       date:new Date().toISOString(),
@@ -32,7 +32,7 @@ function vStop(){
 }
 
 function openVocabulary(presetDay){
-  if(window.pvpActive){alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
+  if(window.pvpActive){if(window.showToast)showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');else alert('Selesaikan atau tinggalkan pertandingan terlebih dahulu.');return}
   if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji? Progres sesi tidak akan disimpan.'))return;stop()}
   if(window.bunpouActive){if(!confirm('Akhiri sesi bunpou? Progres sesi ini tidak disimpan.'))return;if(typeof bStop==='function')bStop()}
   vStop();
@@ -180,10 +180,15 @@ function vUpdateTotalClock(){
 function vEndTotal(){
   if(vFinishing)return;
   vEndedByTotal=true;
-  clearInterval(vClock);vClock=null;
-  clearTimeout(vNextTimer);vNextTimer=null;
-  clearInterval(vTotalInterval);vTotalInterval=null;
+  vStop(true);
   for(let i=vAnswers.length;i<vQueue.length;i++)vAnswers.push({q:vQueue[i],ok:false,timeout:true,unanswered:true});
+  vFinish();
+}
+function vEndEarly(){
+  if(vFinishing)return;
+  vEndedEarly=true;
+  vStop(true);
+  for(let i=vAnswers.length;i<vQueue.length;i++)vAnswers.push({q:vQueue[i],ok:false,timeout:false,unanswered:true});
   vFinish();
 }
 
@@ -200,7 +205,7 @@ function vStart(){
   vTime=vTimeMode==='question'?(+(qsEl?qsEl.value:10)||10):0;
   vQueue=shuffle([...pool]).slice(0,n);
   vStartedAt=Date.now();
-  vIndex=0;vAnswers=[];vFinishing=false;vEndedByTotal=false;
+  vIndex=0;vAnswers=[];vFinishing=false;vEndedByTotal=false;vEndedEarly=false;
   vTotalDeadline=vTimeMode==='total'?performance.now()+vTotalVal*1000:null;
   window.vocabActive=true;
   document.querySelector('#accountOpen').disabled=true;
@@ -233,7 +238,7 @@ function vQuestion(){
     b.onclick=()=>vReveal(a,false);
     wrap.append(b);
   }
-  document.querySelector('#vQuit').onclick=()=>{if(confirm('Akhiri sesi ini? Progres sesi tidak akan disimpan.'))vSetup()};
+  document.querySelector('#vQuit').onclick=()=>{if(confirm('Akhiri sesi sekarang? Timer dimatikan, soal tersisa dihitung salah, dan hasil langsung ditampilkan.'))vEndEarly()};
   if(vTimeMode==='total'){
     vUpdateTotalClock();
   }else if(vTimeMode==='question'&&vTime){
@@ -354,13 +359,13 @@ async function vFinish(){
     <div><span>Materi</span><b>Day ${daysArr.join(', ')}</b></div>
   </div></div>`;
   let missed=vAnswers.filter(a=>!a.ok);
-  let reviewHtml=(missed.length?'<h3>Kata untuk diulang</h3>':'')+missed.map(a=>`<div class="review-row"><b>${vEsc(a.q.indonesian)} · ${vEsc(a.q.answer)}</b><span>Day ${a.q.day}${a.unanswered?' · belum dijawab (waktu habis)':a.timeout?' · waktu habis':''}</span></div>`).join('');
+  let reviewHtml=(missed.length?'<h3>Kata untuk diulang</h3>':'')+missed.map((a,i)=>`<div class="review-row"><div class="review-row-info"><b>${vEsc(a.q.indonesian)} · ${vEsc(a.q.answer)}</b><span>Day ${a.q.day}${a.unanswered?(a.timeout?' · belum dijawab (waktu habis)':' · belum dijawab'):a.timeout?' · waktu habis':''}</span></div><button type="button" class="report-btn" data-vrep="${i}" title="Laporkan kesalahan soal ini">⚑</button></div>`).join('');
 
   vbox.innerHTML=`<button class="back" id="vResBack" type="button">← Kembali ke pengaturan</button>
     <div class="card quiz-card">
       <div class="eyebrow" style="justify-content:center">✦ &nbsp; SESI KOSAKATA SELESAI</div>
-      <h2 style="font:32px Georgia,serif;font-weight:400">${vEndedByTotal?'Waktu sesi habis':'Kerja bagus!'}</h2>
-      <p class="quiz-prompt">${vEndedByTotal?'Soal yang belum dijawab dihitung salah.':'Terus latih kosakata sedikit demi sedikit setiap hari.'}</p>
+      <h2 style="font:32px Georgia,serif;font-weight:400">${vEndedByTotal?'Waktu sesi habis':vEndedEarly?'Sesi diakhiri':'Kerja bagus!'}</h2>
+      <p class="quiz-prompt">${vEndedByTotal||vEndedEarly?'Soal yang belum dijawab dihitung salah.':'Terus latih kosakata sedikit demi sedikit setiap hari.'}</p>
       <div class="result-number">${correct} / ${vAnswers.length}</div>
       <p class="quiz-prompt">jawaban benar · ${vAnswers.length-correct} perlu diulang</p>
       <div class="session-summary">
@@ -382,15 +387,21 @@ async function vFinish(){
         <button class="primary" id="vAgain" type="button">Latihan lagi ↗</button>
         <button class="secondary" id="vHome" type="button">Ubah pengaturan</button>
       </div>
+      <div class="ad-slot hidden" data-ad-slot="result"></div>
     </div>`;
+  if(window.mountAllAdSlots)window.mountAllAdSlots();
   document.querySelector('#vResBack').onclick=document.querySelector('#vHome').onclick=vSetup;
   document.querySelector('#vAgain').onclick=()=>vStart();
+  vbox.querySelectorAll('[data-vrep]').forEach(btn=>btn.onclick=()=>{
+    let a=missed[Number(btn.dataset.vrep)];
+    if(a&&window.openQuestionReport)openQuestionReport({mode:'vocabulary',day:a.q.day,question:a.q.indonesian,expected:a.q.answer,userAnswer:a.typed||''});
+  });
 }
 
 let _vo=document.querySelector('#vocabOpen');if(_vo)_vo.onclick=()=>openVocabulary();
 document.querySelector('#navVocab').onclick=()=>openVocabulary();
 document.querySelector('#mobileVocab').onclick=()=>openVocabulary();
-for(const id of ['navHome','navKanji','navBunpou','navLibrary','navVocab','navStudy','navPvp','navLeaderboard','mobileKanji','mobileBunpou','mobileLibrary','mobileVocab','mobileStudy','mobileExam','mobilePvp','mobileLeaderboard']){
+for(const id of ['navHome','navKanji','navBunpou','navLibrary','navVocab','navStudy','navPvp','navLeaderboard','navShop','coinBadge','mobileHome','mobileKanji','mobileBunpou','mobileLibrary','mobileVocab','mobileStudy','mobileExam','mobilePvp','mobileLeaderboard','mobileShop']){
   let el=document.getElementById(id);
   if(el)el.addEventListener('click',e=>{
     if(!window.vocabActive)return;
