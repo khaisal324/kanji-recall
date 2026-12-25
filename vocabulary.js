@@ -385,6 +385,7 @@ async function vFinish(){
       <div class="review-list">${reviewHtml}</div>
       <div class="result-actions">
         <button class="primary" id="vAgain" type="button">Latihan lagi ↗</button>
+        <button class="secondary" id="vShare" type="button">📤 Bagikan hasil</button>
         <button class="secondary" id="vHome" type="button">Ubah pengaturan</button>
       </div>
       <div class="ad-slot hidden" data-ad-slot="result"></div>
@@ -392,6 +393,13 @@ async function vFinish(){
   if(window.mountAllAdSlots)window.mountAllAdSlots();
   document.querySelector('#vResBack').onclick=document.querySelector('#vHome').onclick=vSetup;
   document.querySelector('#vAgain').onclick=()=>vStart();
+  let vs=document.querySelector('#vShare');
+  if(vs)vs.onclick=()=>{
+    let mTxt=daysArr.length===1?'Day '+String(daysArr[0]).padStart(2,'0'):daysArr.length+' Hari';
+    let durS=Math.max(0,Math.round((now-(vStartedAt||now))/1000));
+    let dTxt=durS<60?durS+' dtk':Math.floor(durS/60)+'m '+(durS%60)+'d';
+    if(window.openShareCard)openShareCard({badge:'LATIHAN KOTOBA',title:acc>=90?'Luar Biasa!':acc>=70?'Kerja Bagus!':'Terus Semangat!',hero:acc+'%',heroSub:correct+' / '+vAnswers.length+' kosakata benar',stats:[{label:'MATERI',value:mTxt},{label:'MOOD',value:vMood==='casual'?'Santai':'Serius'},{label:'DURASI',value:dTxt}],note:'Kosakata makin nempel dengan latihan rutin.',filename:'zuttokanji-kotoba-'+acc+'.png'});
+  };
   vbox.querySelectorAll('[data-vrep]').forEach(btn=>btn.onclick=()=>{
     let a=missed[Number(btn.dataset.vrep)];
     if(a&&window.openQuestionReport)openQuestionReport({mode:'vocabulary',day:a.q.day,question:a.q.indonesian,expected:a.q.answer,userAnswer:a.typed||''});

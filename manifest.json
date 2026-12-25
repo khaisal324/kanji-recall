@@ -1,0 +1,26 @@
+{
+  "name": "ZuttoKanji — Latihan Kanji, Kotoba & Bunpou JFT",
+  "short_name": "ZuttoKanji",
+  "description": "Ruang belajar harian Kanji, Kotoba, dan Bunpou menuju JFT / JLPT N4.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f7f1",
+  "theme_color": "#355338",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

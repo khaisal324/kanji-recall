@@ -473,6 +473,7 @@ async function bFinish(){
       <div class="review-list">${reviewHtml}</div>
       <div class="result-actions">
         <button class="primary" id="bAgain" type="button">Latihan lagi ↗</button>
+        <button class="secondary" id="bShare" type="button">📤 Bagikan hasil</button>
         <button class="secondary" id="bHome" type="button">Ubah pengaturan</button>
       </div>
       <div class="ad-slot hidden" data-ad-slot="result"></div>
@@ -480,6 +481,13 @@ async function bFinish(){
   if(window.mountAllAdSlots)window.mountAllAdSlots();
   document.querySelector('#bResBack').onclick=document.querySelector('#bHome').onclick=bSetup;
   document.querySelector('#bAgain').onclick=()=>bStart();
+  let bs=document.querySelector('#bShare');
+  if(bs)bs.onclick=()=>{
+    let mTxt=babsArr.length===1?'Bab '+String(babsArr[0]).padStart(2,'0'):babsArr.length+' Bab';
+    let durS=Math.max(0,Math.round((now-(bStartedAt||now))/1000));
+    let dTxt=durS<60?durS+' dtk':Math.floor(durS/60)+'m '+(durS%60)+'d';
+    if(window.openShareCard)openShareCard({badge:'LATIHAN BUNPOU',title:acc>=90?'Luar Biasa!':acc>=70?'Kerja Bagus!':'Terus Semangat!',hero:acc+'%',heroSub:correct+' / '+bAnswers.length+' frasa benar',stats:[{label:'MATERI',value:mTxt},{label:'MOOD',value:bMood==='casual'?'Santai':'Serius'},{label:'DURASI',value:dTxt}],note:'Pola kalimat makin menempel sedikit demi sedikit.',filename:'zuttokanji-bunpou-'+acc+'.png',accent:'#5a379c'});
+  };
   bbox.querySelectorAll('[data-brep]').forEach(btn=>btn.onclick=()=>{
     let a=missed[Number(btn.dataset.brep)];
     if(a&&window.openQuestionReport)openQuestionReport({mode:'bunpou',day:a.q.bab,question:a.q.indonesian,expected:a.q.answer,userAnswer:a.typed||''});

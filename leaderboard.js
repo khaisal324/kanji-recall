@@ -125,13 +125,15 @@ function fmtTimerLabel(mode,val,endedByTotal){
   let base=mode==='question'?('Per soal '+(val||0)+' dtk'):mode==='total'?('Total '+fmtDurLong(val||0)):mode==='none'?'Tanpa timer':mode;
   return endedByTotal?base+' (habis)':base;
 }
-function fmtMateriLabel(days,cats){
+function fmtMateriLabel(days,cats,mode){
   const catNames={verb:'Kata kerja',iadj:'Sifat-i',naadj:'Sifat-na'};
   if(Array.isArray(cats)&&cats.length)return cats.map(c=>catNames[c]||c).join(', ');
   if(Array.isArray(days)&&days.length){
     let sorted=[...days].map(Number).filter(n=>!isNaN(n)).sort((a,b)=>a-b);
-    if(sorted.length<=5)return 'Day '+sorted.join(', ');
-    return 'Day '+sorted[0]+'–'+sorted[sorted.length-1]+' ('+sorted.length+' hari)';
+    let pfx=mode==='bunpou'?'Bab ':'Day ';
+    let unit=mode==='bunpou'?'bab':'hari';
+    if(sorted.length<=5)return pfx+sorted.join(', ');
+    return pfx+sorted[0]+'–'+sorted[sorted.length-1]+' ('+sorted.length+' '+unit+')';
   }
   return '—';
 }
@@ -157,18 +159,19 @@ async function loadTeacherPanel(token){
         </div>
         <span class="board-admin-tag">Guru</span>
       </div>
-      <p class="board-explain">Pilih <b>Materi (Day)</b> yang ditugaskan untuk otomatis melihat <b>attempt nilai tertinggi</b> tiap siswa beserta durasi, format timer, timeout, dan waktu tercatat di server. Nama memprioritaskan <b>Nama asli</b> profil siswa.</p>
+      <p class="board-explain">Pilih <b>Materi (Day / Bab)</b> yang ditugaskan untuk otomatis melihat <b>attempt nilai tertinggi</b> tiap siswa beserta durasi, format timer, timeout, dan waktu tercatat di server. Nama memprioritaskan <b>Nama asli</b> profil siswa.</p>
       <div class="teacher-controls">
         <label><span>Grup kelas</span><select id="tGroup">${groups.map(g=>`<option value="${escapeBoard(g.id)}">${escapeBoard(g.name)} (${Number(g.member_count)} anggota)</option>`).join('')}</select></label>
         <label><span>Rentang</span><select id="tDays"><option value="1">Hari ini (24 jam)</option><option value="7">7 hari terakhir</option><option value="14" selected>14 hari terakhir</option><option value="30">30 hari terakhir</option><option value="90">90 hari terakhir</option></select></label>
-        <label><span>Jenis</span><select id="tMode"><option value="all">Semua (Kanji &amp; Kotoba)</option><option value="kanji">Kanji saja</option><option value="vocabulary">Kotoba saja</option></select></label>
-        <label><span>Materi (Day)</span><select id="tMateri"><option value="all">Semua materi</option></select></label>
+        <label><span>Jenis</span><select id="tMode"><option value="all">Semua (Kanji, Kotoba &amp; Bunpou)</option><option value="kanji">Kanji saja</option><option value="vocabulary">Kotoba saja</option><option value="bunpou">Bunpou saja</option></select></label>
+        <label><span>Materi (Day/Bab)</span><select id="tMateri"><option value="all">Semua materi</option></select></label>
         <label><span>Cari siswa</span><input type="search" id="tSearch" placeholder="Ketik nama siswa…" autocomplete="off"></label>
       </div>
       <div class="teacher-bar">
         <div class="teacher-tabs" role="tablist">
           <button type="button" class="board-day-chip active" id="tTabStudents" role="tab" aria-selected="true">Rapor Nilai Tertinggi</button>
           <button type="button" class="board-day-chip" id="tTabSessions" role="tab" aria-selected="false">Detail Sesi</button>
+          <button type="button" class="board-day-chip" id="tTabTasks" role="tab" aria-selected="false">📌 Tugas &amp; Pengumuman</button>
         </div>
         <div class="teacher-actions">
           <button type="button" class="text-btn" id="tReload">↻ Muat ulang</button>
@@ -192,16 +195,17 @@ async function loadTeacherPanel(token){
       }
       return '';
     }
-    function materiKeyLabel(key){
+    function materiKeyLabel(key,modeOverride){
+      let m=modeOverride||state.mode;
       if(!key||key==='all')return 'Semua materi';
-      if(key.startsWith('day:'))return 'Day '+key.slice(4);
+      if(key.startsWith('day:'))return (m==='bunpou'?'Bab ':'Day ')+key.slice(4);
       if(key.startsWith('cat:')){
         const catNames={verb:'Kata kerja',iadj:'Sifat-i',naadj:'Sifat-na'};
         return key.slice(4).split(',').map(c=>catNames[c]||c).join(', ');
       }
       if(key.startsWith('combo:')){
         let arr=key.slice(6).split(',').map(Number);
-        return fmtMateriLabel(arr,null);
+        return fmtMateriLabel(arr,null,m);
       }
       return key;
     }
@@ -220,11 +224,13 @@ async function loadTeacherPanel(token){
       }
       let opts=['<option value="all">Semua materi</option>'];
       let dayOpts=[];
-      for(let d=1;d<=28;d++){
+      let maxD=state.mode==='bunpou'?25:29;
+      let pfx=state.mode==='bunpou'?'Bab ':'Day ';
+      for(let d=1;d<=maxD;d++){
         let k='day:'+d,n=counts.get(k)||0;
-        dayOpts.push(`<option value="${k}">Day ${d}${n?' ('+n+' sesi)':''}</option>`);
+        dayOpts.push(`<option value="${k}">${pfx}${d}${n?' ('+n+' sesi)':''}</option>`);
       }
-      opts.push('<optgroup label="Per Day (khusus 1 Day)">'+dayOpts.join('')+'</optgroup>');
+      opts.push(`<optgroup label="${state.mode==='bunpou'?'Per Bab (Bunpou 1–25)':'Per Day (khusus 1 Day)'}">`+dayOpts.join('')+'</optgroup>');
       if(cats.size){
         let catOpts=[...cats].sort().map(k=>`<option value="${escapeBoard(k)}">${escapeBoard(materiKeyLabel(k))} (${counts.get(k)} sesi)</option>`);
         opts.push('<optgroup label="Kategori Kanji">'+catOpts.join('')+'</optgroup>');
@@ -270,7 +276,9 @@ async function loadTeacherPanel(token){
         let d=Number(s.days[0]);
         let expected=s.mode==='vocabulary'
           ?((typeof VOCAB_DAY_COUNTS!=='undefined'&&VOCAB_DAY_COUNTS[d])||0)
-          :((typeof DATA!=='undefined')?DATA.filter(x=>x.day===d).length:0);
+          :s.mode==='bunpou'
+            ?20
+            :((typeof DATA!=='undefined')?DATA.filter(x=>x.day===d).length:0);
         if(expected>0&&Number(s.total)<expected*0.75)return true;
       }
       return false;
@@ -288,34 +296,40 @@ async function loadTeacherPanel(token){
       if(t1!==t2)return t1>t2;
       return (Date.parse(cand.completed_at)||0)>(Date.parse(cur.completed_at)||0);
     }
+    function emptyUserEntry(){return {kanji:null,vocabulary:null,bunpou:null,kanjiCount:0,vocabCount:0,bunpouCount:0,kanjiBatal:0,vocabBatal:0,bunpouBatal:0}}
     function computeBestSessions(){
       let byUser=new Map();
       let sessions=(state.report&&state.report.sessions)||[];
       for(let s of sessions){
         if(!(Number(s.total)>0))continue;
         if(!matchesMateri(s))continue;
-        let mode=s.mode==='vocabulary'?'vocabulary':'kanji';
+        let mode=s.mode==='vocabulary'?'vocabulary':s.mode==='bunpou'?'bunpou':'kanji';
         let entry=byUser.get(s.user_id);
-        if(!entry){entry={kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};byUser.set(s.user_id,entry)}
-        if(mode==='vocabulary')entry.vocabCount++;else entry.kanjiCount++;
+        if(!entry){entry=emptyUserEntry();byUser.set(s.user_id,entry)}
+        if(mode==='vocabulary')entry.vocabCount++;
+        else if(mode==='bunpou')entry.bunpouCount++;
+        else entry.kanjiCount++;
         if(isBetterSession(s,entry[mode]))entry[mode]=s;
       }
       let abandoned=(state.report&&state.report.abandoned)||[];
       for(let a of abandoned){
         if(!matchesMateri(a))continue;
-        let mode=a.mode==='vocabulary'?'vocabulary':'kanji';
+        let mode=a.mode==='vocabulary'?'vocabulary':a.mode==='bunpou'?'bunpou':'kanji';
         let entry=byUser.get(a.user_id);
-        if(!entry){entry={kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};byUser.set(a.user_id,entry)}
-        if(mode==='vocabulary')entry.vocabBatal++;else entry.kanjiBatal++;
+        if(!entry){entry=emptyUserEntry();byUser.set(a.user_id,entry)}
+        if(mode==='vocabulary')entry.vocabBatal++;
+        else if(mode==='bunpou')entry.bunpouBatal++;
+        else entry.kanjiBatal++;
       }
       let bestSet=new Set();
       for(let entry of byUser.values()){
         if(entry.kanji)bestSet.add(entry.kanji);
         if(entry.vocabulary)bestSet.add(entry.vocabulary);
+        if(entry.bunpou)bestSet.add(entry.bunpou);
       }
       return {byUser,bestSet};
     }
-    function fmtBestCell(best,attemptCount,batalCount,fallbackTotal,fallbackAcc,isFilteredMateri){
+    function fmtBestCell(best,attemptCount,batalCount,fallbackTotal,fallbackAcc,isFilteredMateri,mode){
       let batalTag=batalCount>0?(' · '+batalCount+'x batal'):'';
       if(!best){
         if(!isFilteredMateri&&fallbackTotal>0)return `<b>${Number(fallbackAcc).toFixed(0)}%</b> <small class="t-sub">${fallbackTotal} sesi (di luar 500 terbaru)${batalTag}</small>`;
@@ -331,20 +345,30 @@ async function loadTeacherPanel(token){
       let shownCount=isFilteredMateri?attemptCount:(fallbackTotal||attemptCount);
       if(shownCount>1)parts.push('terbaik dr '+shownCount+'x');
       if(batalCount>0)parts.push(batalCount+'x batal');
-      let materi=fmtMateriLabel(best.days,best.categories);
+      let materi=fmtMateriLabel(best.days,best.categories,mode||best.mode);
       let materiTag=(!isFilteredMateri&&materi!=='—')?' · '+escapeBoard(materi):'';
       let casualTag=isCasualSession(best)?' <span class="t-casual-pill">Santai</span>':'';
       return `<b>${Number(best.accuracy).toFixed(0)}%</b> <small>(${Number(best.correct)}/${Number(best.total)}${materiTag})</small>${casualTag}<small class="t-sub">${escapeBoard(parts.join(' · '))}</small>`;
     }
 
     function renderTeacherBody(){
-      if(!state.report){bodyEl.textContent='Belum ada data rapor.';return}
       let tabStudents=slot.querySelector('#tTabStudents');
       let tabSessions=slot.querySelector('#tTabSessions');
+      let tabTasks=slot.querySelector('#tTabTasks');
       tabStudents.classList.toggle('active',state.tab==='students');
       tabStudents.setAttribute('aria-selected',String(state.tab==='students'));
       tabSessions.classList.toggle('active',state.tab==='sessions');
       tabSessions.setAttribute('aria-selected',String(state.tab==='sessions'));
+      if(tabTasks){
+        tabTasks.classList.toggle('active',state.tab==='tasks');
+        tabTasks.setAttribute('aria-selected',String(state.tab==='tasks'));
+      }
+      if(state.tab==='tasks'){
+        chipEl.classList.add('hidden');chipEl.innerHTML='';
+        renderTeacherTasks();
+        return;
+      }
+      if(!state.report){bodyEl.textContent='Belum ada data rapor.';return}
       let {byUser,bestSet}=computeBestSessions();
       let isFilteredMateri=state.materi&&state.materi!=='all';
       let materiName=materiKeyLabel(state.materi);
@@ -363,36 +387,40 @@ async function loadTeacherPanel(token){
           let b=byUser.get(s.user_id);
           if(state.mode==='kanji')return !!(b&&b.kanji);
           if(state.mode==='vocabulary')return !!(b&&b.vocabulary);
-          return isFilteredMateri?!!(b&&(b.kanji||b.vocabulary)):(s.kanji_sessions+s.vocab_sessions)>0;
+          if(state.mode==='bunpou')return !!(b&&b.bunpou);
+          return isFilteredMateri?!!(b&&(b.kanji||b.vocabulary||b.bunpou)):((s.kanji_sessions||0)+(s.vocab_sessions||0)+(s.bunpou_sessions||0))>0;
         }).length;
         let materiNote=isFilteredMateri?` untuk <b>${escapeBoard(materiName)}</b>`:'';
         if(state.mode==='all'){
           bodyEl.innerHTML=`<p class="hint">${doneCount} dari ${list.length} anggota sudah mengerjakan${materiNote} dalam ${state.days} hari terakhir. Nilai yang tampil adalah <b>attempt tertinggi</b> tiap siswa. Klik nama siswa untuk melihat semua attempt-nya.</p>
             <div class="board-table-wrap"><table class="board-table teacher-table">
-              <thead><tr><th>NAMA SISWA</th><th>NILAI TERTINGGI KANJI${isFilteredMateri?' ('+escapeBoard(materiName).toUpperCase()+')':''}</th><th>NILAI TERTINGGI KOTOBA${isFilteredMateri?' ('+escapeBoard(materiName).toUpperCase()+')':''}</th><th>AKTIVITAS TERAKHIR</th></tr></thead>
+              <thead><tr><th>NAMA SISWA</th><th>KANJI${isFilteredMateri?' ('+escapeBoard(materiKeyLabel(state.materi,'kanji')).toUpperCase()+')':''}</th><th>KOTOBA${isFilteredMateri?' ('+escapeBoard(materiKeyLabel(state.materi,'vocabulary')).toUpperCase()+')':''}</th><th>BUNPOU${isFilteredMateri?' ('+escapeBoard(materiKeyLabel(state.materi,'bunpou')).toUpperCase()+')':''}</th><th>AKTIVITAS TERAKHIR</th></tr></thead>
               <tbody>${list.map(s=>{
                 let sub=s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:(!s.full_name?`<small class="t-sub warn">Belum isi nama asli</small>`:'');
-                let b=byUser.get(s.user_id)||{kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};
+                let b=byUser.get(s.user_id)||emptyUserEntry();
                 return `<tr>
                   <td><button type="button" class="t-name-btn" data-tuser="${escapeBoard(s.user_id)}">${escapeBoard(s.display_name)}</button>${sub}</td>
-                  <td>${fmtBestCell(b.kanji,b.kanjiCount,b.kanjiBatal,s.kanji_sessions,s.kanji_accuracy,isFilteredMateri)}</td>
-                  <td>${fmtBestCell(b.vocabulary,b.vocabCount,b.vocabBatal,s.vocab_sessions,s.vocab_accuracy,isFilteredMateri)}</td>
+                  <td>${fmtBestCell(b.kanji,b.kanjiCount,b.kanjiBatal,s.kanji_sessions,s.kanji_accuracy,isFilteredMateri,'kanji')}</td>
+                  <td>${fmtBestCell(b.vocabulary,b.vocabCount,b.vocabBatal,s.vocab_sessions,s.vocab_accuracy,isFilteredMateri,'vocabulary')}</td>
+                  <td>${fmtBestCell(b.bunpou,b.bunpouCount,b.bunpouBatal,s.bunpou_sessions||0,s.bunpou_accuracy||0,isFilteredMateri,'bunpou')}</td>
                   <td>${fmtWibDateTime(s.last_activity)}</td>
                 </tr>`;
               }).join('')}</tbody>
             </table></div>`;
         }else{
-          let isV=state.mode==='vocabulary';
-          let label=isV?'Kotoba':'Kanji';
+          let modeKey=state.mode==='vocabulary'?'vocabulary':state.mode==='bunpou'?'bunpou':'kanji';
+          let label=modeKey==='vocabulary'?'Kotoba':modeKey==='bunpou'?'Bunpou':'Kanji';
           bodyEl.innerHTML=`<p class="hint">${doneCount} dari ${list.length} anggota sudah mengerjakan <b>${label}${isFilteredMateri?' · '+escapeBoard(materiName):''}</b> dalam ${state.days} hari terakhir. Menampilkan <b>attempt tertinggi</b> tiap siswa.</p>
             <div class="board-table-wrap"><table class="board-table teacher-table">
               <thead><tr><th>NAMA SISWA</th><th>NILAI TERTINGGI</th><th>MATERI</th><th>DURASI</th><th>TIMER</th><th>TIMEOUT</th><th>WAKTU SELESAI (WIB)</th><th>ATTEMPT</th></tr></thead>
               <tbody>${list.map(s=>{
                 let sub=s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:(!s.full_name?`<small class="t-sub warn">Belum isi nama asli</small>`:'');
-                let entry=byUser.get(s.user_id)||{kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};
-                let b=entry[isV?'vocabulary':'kanji'];
-                let attCount=isFilteredMateri?(isV?entry.vocabCount:entry.kanjiCount):(isV?s.vocab_sessions:s.kanji_sessions);
-                let batalCount=isV?entry.vocabBatal:entry.kanjiBatal;
+                let entry=byUser.get(s.user_id)||emptyUserEntry();
+                let b=entry[modeKey];
+                let attCount=isFilteredMateri
+                  ?(modeKey==='vocabulary'?entry.vocabCount:modeKey==='bunpou'?entry.bunpouCount:entry.kanjiCount)
+                  :(modeKey==='vocabulary'?s.vocab_sessions:modeKey==='bunpou'?(s.bunpou_sessions||0):s.kanji_sessions);
+                let batalCount=modeKey==='vocabulary'?entry.vocabBatal:modeKey==='bunpou'?entry.bunpouBatal:entry.kanjiBatal;
                 let batalSub=batalCount>0?`<small class="t-sub warn">${batalCount}x batal</small>`:'';
                 if(!b){
                   return `<tr>
@@ -406,7 +434,7 @@ async function loadTeacherPanel(token){
                 return `<tr>
                   <td><button type="button" class="t-name-btn" data-tuser="${escapeBoard(s.user_id)}">${escapeBoard(s.display_name)}</button>${sub}</td>
                   <td><strong>${Number(b.accuracy).toFixed(0)}%</strong> <small>(${Number(b.correct)}/${Number(b.total)})</small>${casualTag}</td>
-                  <td>${escapeBoard(fmtMateriLabel(b.days,b.categories))}</td>
+                  <td>${escapeBoard(fmtMateriLabel(b.days,b.categories,modeKey))}</td>
                   <td>${fmtDurLong(b.duration_s)}${pace}</td>
                   <td>${escapeBoard(fmtTimerLabel(b.timer_mode,b.timer_val,b.ended_by_total))}</td>
                   <td>${Number(b.timeouts)||0}</td>
@@ -426,14 +454,14 @@ async function loadTeacherPanel(token){
             <tbody>${sess.map(s=>{
               let pace=(s.duration_s!=null&&s.total>0)?`<small class="t-sub">${(s.duration_s/s.total).toFixed(1)} dtk/soal</small>`:'';
               let startNote=s.started_at?`<small class="t-sub">Mulai ${fmtWibTime(s.started_at)}</small>`:'';
-              let modePill=s.mode==='vocabulary'?'<span class="mode-pill vocab">Kotoba</span>':'<span class="mode-pill kanji">Kanji</span>';
+              let modePill=s.mode==='vocabulary'?'<span class="mode-pill vocab">Kotoba</span>':s.mode==='bunpou'?'<span class="mode-pill bunpou">Bunpou</span>':'<span class="mode-pill kanji">Kanji</span>';
               let bestTag=bestSet.has(s)?' <span class="t-best-pill">★ Tertinggi</span>':'';
               let casualTag=isCasualSession(s)?' <span class="t-casual-pill">Santai</span>':'';
               return `<tr>
                 <td><b>${fmtWibDateTime(s.completed_at)}</b>${startNote}</td>
                 <td><b>${escapeBoard(s.display_name)}</b>${s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:''}</td>
                 <td>${modePill}</td>
-                <td>${escapeBoard(fmtMateriLabel(s.days,s.categories))}</td>
+                <td>${escapeBoard(fmtMateriLabel(s.days,s.categories,s.mode))}</td>
                 <td><strong>${Number(s.correct)}/${Number(s.total)}</strong> <small>(${Number(s.accuracy).toFixed(0)}%)</small>${bestTag}${casualTag}</td>
                 <td>${fmtDurLong(s.duration_s)}${pace}</td>
                 <td>${escapeBoard(fmtTimerLabel(s.timer_mode,s.timer_val,s.ended_by_total))}</td>
@@ -445,7 +473,163 @@ async function loadTeacherPanel(token){
       }
     }
 
+    async function renderTeacherTasks(){
+      let grpObj=groups.find(g=>g.id===state.groupId)||groups[0];
+      bodyEl.innerHTML=`<div class="asg-wrap">
+        <form id="asgForm" class="asg-form">
+          <div class="eyebrow muted">BUAT TUGAS / PENGUMUMAN · ${escapeBoard(grpObj?grpObj.name:'KELAS')}</div>
+          <div class="asg-grid">
+            <label><span>Jenis</span>
+              <select id="asgMode">
+                <option value="kanji">漢 Tugas Kanji</option>
+                <option value="vocabulary">語 Tugas Kotoba</option>
+                <option value="bunpou">文 Tugas Bunpou</option>
+                <option value="announcement">📢 Pengumuman saja</option>
+              </select>
+            </label>
+            <label id="asgDayWrap"><span id="asgDayLbl">Materi (Day)</span>
+              <select id="asgDay"></select>
+            </label>
+            <label><span>Tenggat (opsional)</span>
+              <input type="date" id="asgDue" min="${wibTodayStr()}">
+            </label>
+          </div>
+          <div class="asg-grid asg-grid-2">
+            <label><span>Judul tugas (opsional)</span>
+              <input type="text" id="asgTitle" maxlength="140" placeholder="Otomatis: Tugas Kanji Day 01">
+            </label>
+            <label><span>Catatan / instruksi (opsional)</span>
+              <input type="text" id="asgNote" maxlength="500" placeholder="Misal: Kerjakan mode Serius sebelum jam 21.00">
+            </label>
+          </div>
+          <div class="asg-submit-row">
+            <button type="submit" class="primary" id="asgSubmit">Kirim ke Beranda Siswa <span>↗</span></button>
+            <span id="asgMsg" class="hint" role="status"></span>
+          </div>
+        </form>
+        <div class="asg-list-head"><div class="eyebrow muted">TUGAS AKTIF DI KELAS INI</div></div>
+        <div id="asgList" aria-live="polite"><p class="hint">Memuat daftar tugas…</p></div>
+      </div>`;
+
+      const modeSel=bodyEl.querySelector('#asgMode');
+      const dayWrap=bodyEl.querySelector('#asgDayWrap');
+      const dayLbl=bodyEl.querySelector('#asgDayLbl');
+      const daySel=bodyEl.querySelector('#asgDay');
+      const titleInp=bodyEl.querySelector('#asgTitle');
+      const noteInp=bodyEl.querySelector('#asgNote');
+      const dueInp=bodyEl.querySelector('#asgDue');
+      const msgEl=bodyEl.querySelector('#asgMsg');
+      const listEl=bodyEl.querySelector('#asgList');
+
+      function syncDayPicker(){
+        let m=modeSel.value;
+        if(m==='announcement'){
+          dayWrap.classList.add('hidden');
+          titleInp.placeholder='Misal: Besok kuis dadakan Bab 5!';
+          return;
+        }
+        dayWrap.classList.remove('hidden');
+        let max=m==='bunpou'?25:29;
+        let pfx=m==='bunpou'?'Bab ':'Day ';
+        dayLbl.textContent=m==='bunpou'?'Materi (Bab)':'Materi (Day)';
+        let cur=Number(daySel.value)||1;
+        let opts=[];
+        for(let i=1;i<=max;i++)opts.push(`<option value="${i}">${pfx}${String(i).padStart(2,'0')}</option>`);
+        daySel.innerHTML=opts.join('');
+        daySel.value=String(Math.min(cur,max));
+        let lbl=m==='kanji'?'Kanji':m==='vocabulary'?'Kotoba':'Bunpou';
+        titleInp.placeholder=`Otomatis: Tugas ${lbl} ${pfx}${String(daySel.value).padStart(2,'0')}`;
+      }
+      modeSel.onchange=syncDayPicker;
+      daySel.onchange=()=>{
+        let m=modeSel.value;
+        let pfx=m==='bunpou'?'Bab ':'Day ';
+        let lbl=m==='kanji'?'Kanji':m==='vocabulary'?'Kotoba':'Bunpou';
+        titleInp.placeholder=`Otomatis: Tugas ${lbl} ${pfx}${String(daySel.value).padStart(2,'0')}`;
+      };
+      syncDayPicker();
+
+      async function loadTaskList(){
+        try{
+          let {data:res,error}=await client.rpc('kanji_assignment_list_teacher',{p_group:state.groupId});
+          if(error)throw error;
+          if(token!==boardToken||!listEl.isConnected)return;
+          let items=Array.isArray(res?.items)?res.items:[];
+          if(!items.length){
+            listEl.innerHTML='<p class="hint">Belum ada tugas atau pengumuman aktif untuk kelas ini.</p>';
+            return;
+          }
+          listEl.innerHTML=items.map(it=>{
+            let mBadge=it.mode==='kanji'?'<span class="mode-pill kanji">Kanji</span>'
+              :it.mode==='vocabulary'?'<span class="mode-pill vocab">Kotoba</span>'
+              :it.mode==='bunpou'?'<span class="mode-pill bunpou">Bunpou</span>'
+              :'<span class="mode-pill ann">Pengumuman</span>';
+            let prog=it.mode==='announcement'?'':`<span class="asg-prog">✅ <b>${Number(it.done_count)||0}/${Number(it.total_members)||0}</b> siswa selesai</span>`;
+            let due=it.due_date?` · Tenggat ${escapeBoard(fmtBoardDayLabel(it.due_date))}`:'';
+            let checkBtn=it.mode!=='announcement'&&it.target_day
+              ?`<button type="button" class="text-btn" data-asg-check="${escapeBoard(it.mode)}" data-asg-day="${Number(it.target_day)}">Cek nilai di rapor →</button>`:'';
+            return `<div class="asg-item">
+              <div class="asg-item-main">
+                <div class="asg-item-top">${mBadge}<strong>${escapeBoard(it.title)}</strong>${prog}</div>
+                ${it.note?`<p class="asg-item-note">${escapeBoard(it.note)}</p>`:''}
+                <small class="t-sub">Dibuat ${fmtWibDateTime(it.created_at)}${due}</small>
+              </div>
+              <div class="asg-item-actions">${checkBtn}<button type="button" class="text-btn asg-del" data-asg-del="${escapeBoard(it.id)}">Hapus</button></div>
+            </div>`;
+          }).join('');
+          listEl.querySelectorAll('[data-asg-check]').forEach(btn=>btn.onclick=()=>{
+            state.mode=btn.dataset.asgCheck;
+            slot.querySelector('#tMode').value=state.mode;
+            populateMateriOptions();
+            state.materi='day:'+btn.dataset.asgDay;
+            if([...materiEl.options].some(o=>o.value===state.materi))materiEl.value=state.materi;
+            state.tab='students';
+            renderTeacherBody();
+          });
+          listEl.querySelectorAll('[data-asg-del]').forEach(btn=>btn.onclick=async()=>{
+            if(!confirm('Hapus tugas ini dari Beranda siswa?'))return;
+            btn.disabled=true;
+            try{
+              let {error}=await client.rpc('kanji_assignment_delete',{p_id:btn.dataset.asgDel});
+              if(error)throw error;
+              if(window.showToast)showToast('Tugas dihapus.','good');
+              loadTaskList();
+            }catch(err){btn.disabled=false;if(window.showToast)showToast('Gagal menghapus: '+err.message,'bad')}
+          });
+        }catch(e){
+          if(listEl.isConnected)listEl.innerHTML=`<p class="pvp-error">Gagal memuat tugas: ${escapeBoard(e.message)}</p>`;
+        }
+      }
+
+      bodyEl.querySelector('#asgForm').onsubmit=async e=>{
+        e.preventDefault();
+        let btn=bodyEl.querySelector('#asgSubmit');
+        btn.disabled=true;msgEl.textContent='Mengirim…';
+        try{
+          let m=modeSel.value;
+          let {error}=await client.rpc('kanji_assignment_create',{
+            p_group:state.groupId,
+            p_mode:m,
+            p_day:m==='announcement'?null:Number(daySel.value),
+            p_title:titleInp.value.trim()||null,
+            p_note:noteInp.value.trim()||null,
+            p_due_date:dueInp.value||null
+          });
+          if(error)throw error;
+          titleInp.value='';noteInp.value='';dueInp.value='';
+          msgEl.textContent='Terkirim ke Beranda siswa ✓';
+          if(window.showToast)showToast('📌 Tugas berhasil dikirim ke kelas!','good');
+          loadTaskList();
+        }catch(err){
+          msgEl.textContent='Gagal: '+err.message;
+        }finally{btn.disabled=false}
+      };
+
+      loadTaskList();
+    }
+
     async function fetchTeacherReport(){
+      if(state.tab==='tasks'){renderTeacherTasks();return}
       bodyEl.textContent='Memuat rapor siswa…';
       try{
         let {data:rep,error:err}=await client.rpc('kanji_teacher_report',{p_group:state.groupId,p_days:state.days});
@@ -467,16 +651,16 @@ async function loadTeacherPanel(token){
       let dateTag=wibTodayStr();
       let {byUser,bestSet}=computeBestSessions();
       let stuRows=filteredStudents().map(s=>{
-        let b=byUser.get(s.user_id)||{kanji:null,vocabulary:null,kanjiCount:0,vocabCount:0,kanjiBatal:0,vocabBatal:0};
-        let bk=b.kanji,bv=b.vocabulary;
+        let b=byUser.get(s.user_id)||emptyUserEntry();
+        let bk=b.kanji,bv=b.vocabulary,bb=b.bunpou;
         let row={'Nama Siswa':s.display_name,'Username':s.username||''};
         if(isFilteredMateri)row['Filter Materi']=materiKeyLabel(state.materi);
-        if(state.mode!=='vocabulary'){
+        if(state.mode==='all'||state.mode==='kanji'){
           Object.assign(row,{
             'Kanji Nilai Tertinggi (%)':bk?Number(bk.accuracy)||0:'',
             'Kanji Benar':bk?Number(bk.correct)||0:'',
             'Kanji Total Soal':bk?Number(bk.total)||0:'',
-            'Kanji Materi':bk?fmtMateriLabel(bk.days,bk.categories):'',
+            'Kanji Materi':bk?fmtMateriLabel(bk.days,bk.categories,'kanji'):'',
             'Kanji Durasi (dtk)':bk&&bk.duration_s!=null?bk.duration_s:'',
             'Kanji Format Timer':bk?fmtTimerLabel(bk.timer_mode,bk.timer_val,bk.ended_by_total):'',
             'Kanji Timeout':bk?Number(bk.timeouts)||0:'',
@@ -485,18 +669,32 @@ async function loadTeacherPanel(token){
             'Batal Kanji':b.kanjiBatal||0
           });
         }
-        if(state.mode!=='kanji'){
+        if(state.mode==='all'||state.mode==='vocabulary'){
           Object.assign(row,{
             'Kotoba Nilai Tertinggi (%)':bv?Number(bv.accuracy)||0:'',
             'Kotoba Benar':bv?Number(bv.correct)||0:'',
             'Kotoba Total Soal':bv?Number(bv.total)||0:'',
-            'Kotoba Materi':bv?fmtMateriLabel(bv.days,bv.categories):'',
+            'Kotoba Materi':bv?fmtMateriLabel(bv.days,bv.categories,'vocabulary'):'',
             'Kotoba Durasi (dtk)':bv&&bv.duration_s!=null?bv.duration_s:'',
             'Kotoba Format Timer':bv?fmtTimerLabel(bv.timer_mode,bv.timer_val,bv.ended_by_total):'',
             'Kotoba Timeout':bv?Number(bv.timeouts)||0:'',
             'Kotoba Waktu Selesai (WIB)':bv?fmtWibDateTime(bv.completed_at):'',
             'Attempt Kotoba':isFilteredMateri?b.vocabCount:s.vocab_sessions,
             'Batal Kotoba':b.vocabBatal||0
+          });
+        }
+        if(state.mode==='all'||state.mode==='bunpou'){
+          Object.assign(row,{
+            'Bunpou Nilai Tertinggi (%)':bb?Number(bb.accuracy)||0:'',
+            'Bunpou Benar':bb?Number(bb.correct)||0:'',
+            'Bunpou Total Soal':bb?Number(bb.total)||0:'',
+            'Bunpou Materi':bb?fmtMateriLabel(bb.days,bb.categories,'bunpou'):'',
+            'Bunpou Durasi (dtk)':bb&&bb.duration_s!=null?bb.duration_s:'',
+            'Bunpou Format Timer':bb?fmtTimerLabel(bb.timer_mode,bb.timer_val,bb.ended_by_total):'',
+            'Bunpou Timeout':bb?Number(bb.timeouts)||0:'',
+            'Bunpou Waktu Selesai (WIB)':bb?fmtWibDateTime(bb.completed_at):'',
+            'Attempt Bunpou':isFilteredMateri?b.bunpouCount:(s.bunpou_sessions||0),
+            'Batal Bunpou':b.bunpouBatal||0
           });
         }
         row['Aktivitas Terakhir (WIB)']=fmtWibDateTime(s.last_activity);
@@ -507,9 +705,9 @@ async function loadTeacherPanel(token){
         'Mulai (WIB)':s.started_at?fmtWibTime(s.started_at):'—',
         'Nama Siswa':s.display_name,
         'Username':s.username||'',
-        'Jenis':s.mode==='vocabulary'?'Kotoba':'Kanji',
+        'Jenis':s.mode==='vocabulary'?'Kotoba':s.mode==='bunpou'?'Bunpou':'Kanji',
         'Status':bestSet.has(s)?'Nilai Tertinggi':'',
-        'Materi':fmtMateriLabel(s.days,s.categories),
+        'Materi':fmtMateriLabel(s.days,s.categories,s.mode),
         'Benar':Number(s.correct)||0,
         'Total Soal':Number(s.total)||0,
         'Nilai (%)':Number(s.accuracy)||0,
@@ -541,8 +739,9 @@ async function loadTeacherPanel(token){
     slot.querySelector('#tMode').onchange=e=>{state.mode=e.target.value;populateMateriOptions();renderTeacherBody()};
     materiEl.onchange=e=>{state.materi=e.target.value;renderTeacherBody()};
     slot.querySelector('#tSearch').oninput=e=>{state.search=e.target.value;renderTeacherBody()};
-    slot.querySelector('#tTabStudents').onclick=()=>{state.tab='students';renderTeacherBody()};
-    slot.querySelector('#tTabSessions').onclick=()=>{state.tab='sessions';renderTeacherBody()};
+    slot.querySelector('#tTabStudents').onclick=()=>{state.tab='students';if(!state.report)fetchTeacherReport();else renderTeacherBody()};
+    slot.querySelector('#tTabSessions').onclick=()=>{state.tab='sessions';if(!state.report)fetchTeacherReport();else renderTeacherBody()};
+    slot.querySelector('#tTabTasks').onclick=()=>{state.tab='tasks';renderTeacherBody()};
     slot.querySelector('#tReload').onclick=fetchTeacherReport;
     slot.querySelector('#tExport').onclick=exportTeacherExcel;
     fetchTeacherReport();

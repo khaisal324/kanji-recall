@@ -292,7 +292,9 @@ function groupRender(d){
   }else if(d.status==='finished'){
     let me=d.members.find(m=>m.me&&m.role==='player');
     groupSummary(d);
-    main.innerHTML=`<div class="eyebrow muted">HASIL AKHIR · ${info.label.toUpperCase()}</div><h2>Pertandingan selesai!</h2>${racePodium(d)}${me?`<p class="gq-result">${me.forfeited?'Kamu kalah karena keluar atau terputus.':d.finish_reason==='last_player'&&d.winner_me?'Kamu menang karena menjadi pemain terakhir.':d.finish_reason==='all_disconnected'?'Pertandingan berakhir tanpa pemenang.':'Kamu finis di peringkat <b>#'+me.rank+'</b>.'} <b>${me.score} poin</b> · ${me.correct} benar.</p>`:''}<p class="hint">Pemain dengan skor sama berbagi peringkat. Lihat hasil lengkap pada leaderboard room.</p>`;
+    main.innerHTML=`<div class="eyebrow muted">HASIL AKHIR · ${info.label.toUpperCase()}</div><h2>Pertandingan selesai!</h2>${racePodium(d)}${me?`<p class="gq-result">${me.forfeited?'Kamu kalah karena keluar atau terputus.':d.finish_reason==='last_player'&&d.winner_me?'Kamu menang karena menjadi pemain terakhir.':d.finish_reason==='all_disconnected'?'Pertandingan berakhir tanpa pemenang.':'Kamu finis di peringkat <b>#'+me.rank+'</b>.'} <b>${me.score} poin</b> · ${me.correct} benar.</p>`:''}<p class="hint">Pemain dengan skor sama berbagi peringkat. Lihat hasil lengkap pada leaderboard room.</p>${me?'<div class="pvp-finish-actions"><button class="secondary" id="groupShareRes" type="button">📤 Bagikan hasil</button></div>':''}`;
+    let gsBtn=document.querySelector('#groupShareRes');
+    if(gsBtn&&me)gsBtn.onclick=()=>{if(window.openShareCard)openShareCard({badge:'ARENA PVP · '+info.label.toUpperCase(),title:me.rank===1?'Juara #1 Arena!':'Peringkat #'+me.rank+' Arena!',hero:me.score+' poin',heroSub:`${me.correct}/${d.total} benar · peringkat #${me.rank}`,stats:[{label:'PERINGKAT',value:'#'+me.rank},{label:'MATERI',value:info.label},{label:'JUMLAH SOAL',value:String(d.total||0)}],note:'Adu cepat bareng komunitas ZuttoKanji!',filename:'zuttokanji-arena.png'})};
     raceConfetti();
   }else main.innerHTML='<h2>Room ditutup.</h2>';
 }

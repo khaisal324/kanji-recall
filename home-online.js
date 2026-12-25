@@ -19,8 +19,21 @@ function renderHomeTrophies(list){
     let rk=Number(b.rank),ico=['','🥇','🥈','🥉'][rk]||'🏆';
     return `<span class="ht-chip rank-${rk}">${ico} ${homeEsc(homeBadgeShortDate(b.date))}</span>`;
   }).join('');
-  homeTrophies.innerHTML=`<div class="home-trophy-head"><span class="eyebrow muted">KOLEKSI TROFIMU</span><div class="ht-counts">${counts}</div></div><div class="ht-chips">${recent}${list.length>3?`<button type="button" class="text-btn ht-more">+${list.length-3} lainnya</button>`:''}</div>`;
+  homeTrophies.innerHTML=`<div class="home-trophy-head"><span class="eyebrow muted">KOLEKSI TROFIMU</span><div class="ht-counts">${counts}<button type="button" class="text-btn ht-share" id="homeShareTrophy">📤 Bagikan</button></div></div><div class="ht-chips">${recent}${list.length>3?`<button type="button" class="text-btn ht-more">+${list.length-3} lainnya</button>`:''}</div>`;
   let more=homeTrophies.querySelector('.ht-more');if(more)more.onclick=()=>openLeaderboard();
+  let sh=homeTrophies.querySelector('#homeShareTrophy');
+  if(sh)sh.onclick=()=>{
+    if(window.openShareCard)openShareCard({
+      badge:'KOLEKSI TROFI HARIAN',
+      title:'Juara Papan Peringkat!',
+      hero:list.length+' Trofi',
+      heroSub:`🥇 ${g} Emas · 🥈 ${s} Perak · 🥉 ${br} Perunggu`,
+      stats:[{label:'EMAS (#1)',value:String(g)},{label:'PERAK (#2)',value:String(s)},{label:'PERUNGGU (#3)',value:String(br)}],
+      note:'Konsisten latihan setiap hari menuju N4!',
+      filename:'zuttokanji-trofi.png',
+      accent:'#8a5a00'
+    });
+  };
 }
 window.openPlayerProfile=async function(username){
   const dlg=document.querySelector('#profileDialog');
@@ -62,5 +75,82 @@ document.addEventListener('click',e=>{
   let btn=e.target.closest&&e.target.closest('[data-puser]');
   if(btn&&window.openPlayerProfile)window.openPlayerProfile(btn.dataset.puser);
 });
-async function refreshHomeBoard(){let sequence=++homeBoardSequence;if(!window.cloudUser){boardRows.innerHTML='<div class="home-board-empty">Masuk untuk melihat peringkat hari ini.</div>';myRank.textContent='Posisimu · Masuk terlebih dahulu';renderHomeTrophies([]);return}boardRows.innerHTML='<div class="home-board-empty">Memuat peringkat…</div>';myRank.textContent='';try{let [lbRes,bgRes]=await Promise.all([client.rpc('kanji_leaderboard'),Promise.resolve(client.rpc('kanji_my_badges')).catch(()=>({data:[]}))]);if(lbRes.error)throw lbRes.error;if(sequence!==homeBoardSequence)return;let data=lbRes.data||[],top=data.filter(r=>r.rank<=3),me=data.find(r=>r.is_me);boardRows.innerHTML=top.length?top.map(homeRow).join(''):'<div class="home-board-empty">Belum ada hasil hari ini. Jadilah yang pertama!</div>';myRank.innerHTML=me?`<span>POSISIMU HARI INI</span><strong>#${Number(me.rank)}</strong><b>${Number(me.score).toFixed(2)} poin</b>`:'<span>POSISIMU</span><small>Belum masuk peringkat · aktifkan profil &amp; selesaikan latihan</small>';renderHomeTrophies(bgRes&&!bgRes.error?bgRes.data:[])}catch(e){if(sequence===homeBoardSequence){boardRows.textContent='Peringkat belum bisa dimuat.';myRank.textContent='Coba buka leaderboard untuk memperbarui.'}}}
+function renderHomeAssignments(list){
+  const box=document.querySelector('#homeAssignments');
+  if(!box)return;
+  if(!window.cloudUser||!Array.isArray(list)||!list.length){
+    box.classList.add('hidden');
+    box.innerHTML='';
+    return;
+  }
+  box.classList.remove('hidden');
+  let pending=list.filter(x=>x.mode!=='announcement'&&!x.completed).length;
+  let badgeTxt=pending>0?`${pending} belum selesai`:'Semua selesai ✓';
+  box.innerHTML=`<div class="home-asg-head"><div><div class="eyebrow muted">TUGAS &amp; PENGUMUMAN KELAS</div><h3>Dari gurumu <span>📌</span></h3></div><span class="home-asg-badge ${pending>0?'pending':'done'}">${badgeTxt}</span></div><div class="home-asg-list">${list.slice(0,5).map(it=>{
+    let isAnn=it.mode==='announcement';
+    let mLbl=it.mode==='kanji'?'Kanji':it.mode==='vocabulary'?'Kotoba':it.mode==='bunpou'?'Bunpou':'Info';
+    let mCls=it.mode==='vocabulary'?'vocab':it.mode==='bunpou'?'bunpou':isAnn?'ann':'kanji';
+    let statusHtml=isAnn?'':(it.completed
+      ?`<span class="home-asg-state done">✅ Selesai${it.best_accuracy!=null?' · '+Number(it.best_accuracy)+'%':''}</span>`
+      :'<span class="home-asg-state todo">⏳ Belum dikerjakan</span>');
+    let dueHtml=it.due_date?`<small class="home-asg-due">Tenggat ${homeEsc(homeBadgeShortDate(it.due_date))}</small>`:'';
+    let cta=!isAnn&&it.target_day
+      ?`<button type="button" class="${it.completed?'secondary':'primary'} home-asg-go" data-asg-mode="${homeEsc(it.mode)}" data-asg-day="${Number(it.target_day)}">${it.completed?'Ulangi':'Kerjakan'} <span>↗</span></button>`
+      :'';
+    return `<div class="home-asg-row ${it.completed?'is-done':''}">
+      <div class="home-asg-copy">
+        <div class="home-asg-meta"><span class="mode-pill ${mCls}">${mLbl}</span><span class="home-asg-grp">${homeEsc(it.group_name)}</span>${statusHtml}</div>
+        <strong>${homeEsc(it.title)}</strong>
+        ${it.note?`<p>${homeEsc(it.note)}</p>`:''}
+        ${dueHtml}
+      </div>
+      ${cta}
+    </div>`;
+  }).join('')}</div>`;
+  box.querySelectorAll('.home-asg-go').forEach(btn=>btn.onclick=()=>{
+    let m=btn.dataset.asgMode,d=Number(btn.dataset.asgDay)||1;
+    if(m==='kanji'&&window.openKanjiSetup)window.openKanjiSetup(d);
+    else if(m==='vocabulary'&&window.openVocabularyDay)window.openVocabularyDay(d);
+    else if(m==='bunpou'&&window.openBunpouBab)window.openBunpouBab(d);
+  });
+}
+
+async function refreshHomeBoard(){let sequence=++homeBoardSequence;if(!window.cloudUser){boardRows.innerHTML='<div class="home-board-empty">Masuk untuk melihat peringkat hari ini.</div>';myRank.textContent='Posisimu · Masuk terlebih dahulu';renderHomeTrophies([]);renderHomeAssignments([]);return}boardRows.innerHTML='<div class="home-board-empty">Memuat peringkat…</div>';myRank.textContent='';try{let [lbRes,bgRes,asgRes]=await Promise.all([client.rpc('kanji_leaderboard'),Promise.resolve(client.rpc('kanji_my_badges')).catch(()=>({data:[]})),Promise.resolve(client.rpc('kanji_my_assignments')).catch(()=>({data:[]}))]);if(lbRes.error)throw lbRes.error;if(sequence!==homeBoardSequence)return;let data=lbRes.data||[],top=data.filter(r=>r.rank<=3),me=data.find(r=>r.is_me);boardRows.innerHTML=top.length?top.map(homeRow).join(''):'<div class="home-board-empty">Belum ada hasil hari ini. Jadilah yang pertama!</div>';myRank.innerHTML=me?`<span>POSISIMU HARI INI</span><strong>#${Number(me.rank)}</strong><b>${Number(me.score).toFixed(2)} poin</b>`:'<span>POSISIMU</span><small>Belum masuk peringkat · aktifkan profil &amp; selesaikan latihan</small>';renderHomeTrophies(bgRes&&!bgRes.error?bgRes.data:[]);renderHomeAssignments(asgRes&&!asgRes.error?asgRes.data:[])}catch(e){if(sequence===homeBoardSequence){boardRows.textContent='Peringkat belum bisa dimuat.';myRank.textContent='Coba buka leaderboard untuk memperbarui.'}}}
 window.addEventListener('kanji:board-refresh',refreshHomeBoard);refreshHomeBoard();
+
+// PWA Install prompt (Add to Home Screen)
+(function(){
+  let deferredPrompt=null;
+  const sideBtn=document.getElementById('pwaInstallSide');
+  const mobBtn=document.getElementById('mobilePwaInstall');
+  function showInstallBtns(show){
+    if(sideBtn)sideBtn.classList.toggle('hidden',!show);
+    if(mobBtn)mobBtn.classList.toggle('hidden',!show);
+  }
+  window.addEventListener('beforeinstallprompt',e=>{
+    e.preventDefault();
+    deferredPrompt=e;
+    showInstallBtns(true);
+  });
+  window.addEventListener('appinstalled',()=>{
+    deferredPrompt=null;
+    showInstallBtns(false);
+    if(window.showToast)showToast('📲 ZuttoKanji berhasil dipasang di perangkatmu!','good');
+  });
+  async function triggerInstall(){
+    if(!deferredPrompt){
+      if(window.showToast)showToast('Di iPhone/Safari: ketuk tombol Share → "Add to Home Screen".','info');
+      return;
+    }
+    deferredPrompt.prompt();
+    try{await deferredPrompt.userChoice}catch(_){}
+    deferredPrompt=null;
+    showInstallBtns(false);
+  }
+  if(sideBtn)sideBtn.onclick=triggerInstall;
+  if(mobBtn)mobBtn.onclick=triggerInstall;
+  // Di iOS Safari yang belum standalone, tampilkan tombol bantuan pasang aplikasi.
+  const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent||'');
+  const isStandalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+  if(isIos&&!isStandalone)showInstallBtns(true);
+})();
