@@ -9,7 +9,7 @@ const G_MODES={
 };
 function gModeInfo(m){return G_MODES[m]||G_MODES.kanji}
 function gModePill(m){let x=gModeInfo(m);return `<span class="pvp-mode-pill m-${m||'kanji'}">${x.badge} ${x.label}</span>`}
-function groupStop(){clearInterval(groupTimer);clearInterval(groupTick);groupTimer=null;groupTick=null;groupToken++;window.pvpActive=false;document.querySelector('#accountOpen').disabled=false}
+function groupStop(){clearInterval(groupTimer);clearInterval(groupTick);groupTimer=null;groupTick=null;groupToken++;if(window.pvpAutoQueueStop)window.pvpAutoQueueStop();window.pvpActive=false;document.querySelector('#accountOpen').disabled=false}
 function groupError(text){let e=document.querySelector('#groupError');if(e)e.textContent=text}
 
 // Normalisasi ketat romaji/kana untuk PvP Bunpou (identik dengan bunpou.js).
@@ -221,11 +221,19 @@ function groupRender(d){
   if(gCard)gCard.classList.remove('card-correct','card-wrong');
   let main=document.querySelector('#groupMain');
   if(d.status==='waiting'){
-    main.innerHTML=`<div style="margin-bottom:8px">${gModePill(mode)}</div><h2>Menunggu pemain</h2><p>Bagikan kode <strong class="group-code">${escapeText(d.code)}</strong>. Minimal dua pemain untuk memulai · ${d.total} soal ${info.label}.</p>${d.kind==='auto'?'<p class="hint">Sedang mencari lawan otomatis…</p>':d.host?'<button class="primary" id="groupStart">Mulai pertandingan →</button>':'<p class="hint">Menunggu host memulai…</p>'}`;
-    if(d.host&&d.kind!=='auto')document.querySelector('#groupStart').onclick=async()=>{let {error}=await client.rpc('kanji_race_start',{p_room:groupRoom});if(error)groupError(error.message);else groupPoll(groupToken)};
+    if(d.kind==='auto'){
+      main.innerHTML=`<div class="pvp-queue-box"><div class="pvp-queue-ring" aria-hidden="true"><span>⚔</span></div><div class="eyebrow muted" style="justify-content:center">MENCARI LAWAN OTOMATIS</div><h2 style="margin:6px 0 4px">Menunggu lawan…</h2><div class="pvp-queue-time" id="pvpQueueElapsed">00:00</div><p id="pvpQueueStatus" class="pvp-queue-status">Mencari lawan yang cocok…</p><div class="online-presence-pill" id="pvpQueueCount" style="margin:10px auto 0"><span class="op-dot" aria-hidden="true"></span><span>Memuat antrean…</span></div><p class="hint" style="margin-top:12px">${d.total} soal ${info.label} · ${d.seconds} detik per soal. Pertandingan dimulai otomatis saat lawan ditemukan.</p></div>`;
+      if(window.pvpAutoQueueStart)window.pvpAutoQueueStart(groupRoom);
+    }else{
+      if(window.pvpAutoQueueStop)window.pvpAutoQueueStop();
+      main.innerHTML=`<div style="margin-bottom:8px">${gModePill(mode)}</div><h2>Menunggu pemain</h2><p>Bagikan kode <strong class="group-code">${escapeText(d.code)}</strong>. Minimal dua pemain untuk memulai · ${d.total} soal ${info.label}.</p>${d.host?'<button class="primary" id="groupStart">Mulai pertandingan →</button>':'<p class="hint">Menunggu host memulai…</p>'}`;
+      if(d.host)document.querySelector('#groupStart').onclick=async()=>{let {error}=await client.rpc('kanji_race_start',{p_room:groupRoom});if(error)groupError(error.message);else groupPoll(groupToken)};
+    }
   }else if(d.status==='playing'&&d.countdown>0){
+    if(window.pvpAutoQueueStop)window.pvpAutoQueueStop();
     main.innerHTML='<div class="gq-count" id="groupLights" data-v="3"><div class="gq-lights"><i></i><i></i><i></i></div><div class="eyebrow muted">PERTANDINGAN DIMULAI DALAM</div><div class="gq-count-num" id="groupCountdown">3</div><p class="hint">Siapkan jarimu — jawaban cepat memberi poin lebih besar!</p></div>';
   }else if(d.status==='playing'){
+    if(window.pvpAutoQueueStop)window.pvpAutoQueueStop();
     let dayLabel=`${info.dayPrefix.toUpperCase()} ${d.day}`;
     let promptHtml=mode==='kanji'
       ?`<div class="quiz-kanji gq-kanji">${escapeText(d.kanji)}</div>`

@@ -1,14 +1,21 @@
 // Unified entry point: join, discover, or create an online room.
-let onlineLobbyToken=0;
+let onlineLobbyToken=0,onlinePresenceTimer=null;
+function updateOnlinePresence(realOnline=0,realQueue=0){
+  let el=document.querySelector('#onlinePresencePill');
+  if(!el)return;
+  let p=window.pvpBotPresence?window.pvpBotPresence(realOnline,realQueue):{online:Math.max(1,realOnline),queue:realQueue};
+  el.innerHTML=`<span class="op-dot" aria-hidden="true"></span><b>${p.online} online</b><i>·</i><span>${p.queue} sedang antre</span>`;
+}
 function renderOnlineLobby(){
-  pvpStop();pvpRoom=null;pvpPhase='';pvpIndex=-1;const historyToken=++pvpViewToken,token=++onlineLobbyToken;
+  clearInterval(onlinePresenceTimer);onlinePresenceTimer=null;
+  pvpStop();if(typeof groupStop==='function')groupStop();pvpRoom=null;pvpPhase='';pvpIndex=-1;const historyToken=++pvpViewToken,token=++onlineLobbyToken;
   pvpEl.innerHTML=`<button class="back" id="onlineBack">← Kembali ke beranda</button>
   <div class="eyebrow"><span></span> ARENA ONLINE <i>✦</i></div>
   <h1>Adu cepat,<br><em>belajar lebih seru.</em></h1><p class="subtitle">Tantang lawan otomatis, buat room 1 vs 1, atau tanding ramai-ramai bareng kelas.</p>
   <div class="online-hero">
     <div class="online-hero-art" aria-hidden="true">対<span>戦</span></div>
     <div class="online-hero-body">
-      <div class="online-hero-pills"><span>⚔ 1 vs 1</span><span>10 soal</span><span>15 dtk/soal</span></div>
+      <div class="online-hero-pills"><span class="online-presence-pill" id="onlinePresencePill" aria-live="polite"><span class="op-dot" aria-hidden="true"></span><b>Memuat…</b></span><span>⚔ 1 vs 1</span><span>10 soal</span><span>15 dtk/soal</span></div>
       <h2>Cari lawan otomatis</h2>
       <p>Langsung dipasangkan dengan pemain lain yang sedang online.</p>
       <button class="primary" id="onlineAuto">Cari lawan sekarang <span>↗</span></button>
@@ -49,8 +56,10 @@ function renderOnlineLobby(){
   document.querySelector('#onlineCreateSolo').onclick=onlineCreateSolo;
   document.querySelector('#onlineCreateGroup').onclick=onlineCreateGroup;
   document.querySelector('#onlineRefresh').onclick=()=>onlineLoadRooms(token);
+  updateOnlinePresence(1,0);
+  onlinePresenceTimer=setInterval(()=>{if(token!==onlineLobbyToken||!document.querySelector('#onlinePresencePill')){clearInterval(onlinePresenceTimer);return}updateOnlinePresence(1,0)},15000);
   onlineLoadRooms(token);loadPvpHistory(historyToken);
 }
-function onlineCreateSolo(){onlineLobbyToken++;groupHome('duel');document.querySelector('#groupBack').textContent='← Kembali ke pilihan online';document.querySelector('#groupBack').onclick=renderOnlineLobby;let layout=pvpEl.querySelector('.pvp-layout');layout.classList.add('online-single');if(layout.children.length>1)layout.lastElementChild.hidden=true;pvpEl.querySelector('h1').innerHTML='Buat room,<br><em>1 vs 1.</em>';pvpEl.querySelector('.subtitle').textContent='Putar piringan untuk pilih materi, atur mood & waktu, lalu undang satu teman.';let pw=document.querySelector('#groupPublicWrap');if(pw)pw.hidden=true}
-function onlineCreateGroup(){onlineLobbyToken++;groupHome('group');document.querySelector('#groupBack').textContent='← Kembali ke pilihan online';document.querySelector('#groupBack').onclick=renderOnlineLobby;let layout=pvpEl.querySelector('.pvp-layout');layout.classList.add('online-single');if(layout.children.length>1)layout.lastElementChild.hidden=true;pvpEl.querySelector('h1').innerHTML='Buat room,<br><em>tanding grup.</em>';pvpEl.querySelector('.subtitle').textContent='Putar piringan untuk pilih materi, atur mood & waktu, lalu undang teman bermain.'}
-async function onlineLoadRooms(token){let box=document.querySelector('#onlineRoomList');if(!box)return;box.textContent='Memuat room…';try{let {data,error}=await client.rpc('kanji_race_list');if(error)throw error;if(token!==onlineLobbyToken||!box.isConnected)return;if(!data.length){box.innerHTML='<div class="online-empty"><span>☁</span><div><b>Belum ada room publik</b><small>Coba perbarui atau buat room sendiri.</small></div></div>';return}box.innerHTML=data.map(r=>`<div class="online-room-row"><div><b>${escapeText(r.host)} ${typeof gModePill==='function'?gModePill(r.mode):''}</b><small>${r.players}/40 pemain · ${r.status==='waiting'?'Menunggu':'Sedang bermain'} · ${r.total} soal · ${r.seconds} detik per soal</small></div><div class="online-room-actions">${r.status==='waiting'?`<button class="text-btn" data-code="${escapeText(r.code)}" data-watch="false">Gabung →</button>`:''}<button class="text-btn" data-code="${escapeText(r.code)}" data-watch="true">Tonton →</button></div></div>`).join('');box.querySelectorAll('button').forEach(b=>b.onclick=()=>groupJoin(b.dataset.code,b.dataset.watch==='true'))}catch(e){if(token===onlineLobbyToken&&box.isConnected)box.textContent='Gagal memuat room: '+e.message}}
+function onlineCreateSolo(){onlineLobbyToken++;clearInterval(onlinePresenceTimer);groupHome('duel');document.querySelector('#groupBack').textContent='← Kembali ke pilihan online';document.querySelector('#groupBack').onclick=renderOnlineLobby;let layout=pvpEl.querySelector('.pvp-layout');layout.classList.add('online-single');if(layout.children.length>1)layout.lastElementChild.hidden=true;pvpEl.querySelector('h1').innerHTML='Buat room,<br><em>1 vs 1.</em>';pvpEl.querySelector('.subtitle').textContent='Putar piringan untuk pilih materi, atur mood & waktu, lalu undang satu teman.';let pw=document.querySelector('#groupPublicWrap');if(pw)pw.hidden=true}
+function onlineCreateGroup(){onlineLobbyToken++;clearInterval(onlinePresenceTimer);groupHome('group');document.querySelector('#groupBack').textContent='← Kembali ke pilihan online';document.querySelector('#groupBack').onclick=renderOnlineLobby;let layout=pvpEl.querySelector('.pvp-layout');layout.classList.add('online-single');if(layout.children.length>1)layout.lastElementChild.hidden=true;pvpEl.querySelector('h1').innerHTML='Buat room,<br><em>tanding grup.</em>';pvpEl.querySelector('.subtitle').textContent='Putar piringan untuk pilih materi, atur mood & waktu, lalu undang teman bermain.'}
+async function onlineLoadRooms(token){let box=document.querySelector('#onlineRoomList');if(!box)return;box.textContent='Memuat room…';try{let {data,error}=await client.rpc('kanji_race_list');if(error)throw error;if(token!==onlineLobbyToken||!box.isConnected)return;let realPlayers=data.reduce((s,r)=>s+(Number(r.players)||0),0);let realWaiting=data.filter(r=>r.status==='waiting').length;updateOnlinePresence(realPlayers+1,realWaiting);if(!data.length){box.innerHTML='<div class="online-empty"><span>☁</span><div><b>Belum ada room publik</b><small>Coba perbarui atau buat room sendiri.</small></div></div>';return}box.innerHTML=data.map(r=>`<div class="online-room-row"><div><b>${escapeText(r.host)} ${typeof gModePill==='function'?gModePill(r.mode):''}</b><small>${r.players}/40 pemain · ${r.status==='waiting'?'Menunggu':'Sedang bermain'} · ${r.total} soal · ${r.seconds} detik per soal</small></div><div class="online-room-actions">${r.status==='waiting'?`<button class="text-btn" data-code="${escapeText(r.code)}" data-watch="false">Gabung →</button>`:''}<button class="text-btn" data-code="${escapeText(r.code)}" data-watch="true">Tonton →</button></div></div>`).join('');box.querySelectorAll('button').forEach(b=>b.onclick=()=>groupJoin(b.dataset.code,b.dataset.watch==='true'))}catch(e){if(token===onlineLobbyToken&&box.isConnected)box.textContent='Gagal memuat room: '+e.message}}

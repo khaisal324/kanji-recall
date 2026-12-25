@@ -1,5 +1,5 @@
 // Service Worker ringan ZuttoKanji — cache aset statis agar buka ulang jauh lebih cepat.
-const CACHE_NAME = 'zuttokanji-v71';
+const CACHE_NAME = 'zuttokanji-v72';
 const CORE_ASSETS = [
   './',
   './index.html',

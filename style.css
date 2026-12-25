@@ -1440,3 +1440,19 @@ html[data-theme="dark"] .admin-tab.active{background:#6d9468;border-color:#6d946
 .auth-role-toggle{margin:0}
 html[data-theme="dark"] .auth-role-wrap{border-top-color:#354938}
 html[data-theme="dark"] .auth-role-lbl{color:#a8bca6}
+/* PvP Live Presence & Auto-Queue Elapsed UI */
+.online-presence-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(46,125,75,.12);color:#1f5e35;font-size:.78rem;font-weight:600;border:1px solid rgba(46,125,75,.22)}
+.online-presence-pill i{font-style:normal;opacity:.55}
+.online-presence-pill .op-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 0 rgba(34,197,94,.55);animation:opPulse 1.8s infinite}
+@keyframes opPulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.55)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.pvp-queue-box{text-align:center;padding:14px 6px}
+.pvp-queue-ring{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:rgba(46,125,75,.1);color:#2c5234;font-size:1.5rem;position:relative}
+.pvp-queue-ring::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(46,125,75,.35);animation:opPulse 1.6s infinite}
+.pvp-queue-time{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:#2c5234;margin:6px 0 4px}
+.pvp-queue-status{margin:0;font-size:.9rem;color:#556355;font-weight:500}
+.pvp-finish-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.pvp-finish-actions .primary,.pvp-finish-actions .secondary{flex:1 1 160px}
+html[data-theme="dark"] .online-presence-pill{background:rgba(74,222,128,.14);color:#b7f4c9;border-color:rgba(74,222,128,.28)}
+html[data-theme="dark"] .pvp-queue-ring{background:rgba(74,222,128,.14);color:#b7f4c9}
+html[data-theme="dark"] .pvp-queue-time{color:#d8f8e1}
+html[data-theme="dark"] .pvp-queue-status{color:#a8bca6}

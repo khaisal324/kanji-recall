@@ -83,8 +83,8 @@ window.syncAdminNav=async function(){
   }
   try{
     const [tRes,aRes]=await Promise.all([
-      client.rpc('kanji_teacher_groups').catch(()=>({data:null})),
-      client.rpc('kanji_board_status').catch(()=>({data:null}))
+      Promise.resolve(client.rpc('kanji_teacher_groups')).catch(()=>({data:null})),
+      Promise.resolve(client.rpc('kanji_board_status')).catch(()=>({data:null}))
     ]);
     const isTeacher=!!(tRes?.data?.is_teacher);
     const isAdmin=!!(aRes?.data?.admin);
@@ -94,13 +94,14 @@ window.syncAdminNav=async function(){
     if(mobA)mobA.classList.toggle('hidden',!isAdmin);
     if(isTeacher||isAdmin){if(window.setAdStaffStatus)window.setAdStaffStatus(true)}
     if(isAdmin){
-      const {data:rd}=await client.rpc('kanji_reports_list',{p_status:'open',p_limit:1});
+      const {data:rd}=await Promise.resolve(client.rpc('kanji_reports_list',{p_status:'open',p_limit:1})).catch(()=>({data:null}));
       const n=Number(rd?.open_count||0);
       if(bdg){bdg.textContent=n;bdg.classList.toggle('hidden',n<=0)}
     }else if(bdg){bdg.classList.add('hidden')}
   }catch(_){}
 };
 window.addEventListener('kanji:account-changed',()=>{window.syncShopBadge();window.syncAdminNav()});
+if(window.cloudUser)window.syncAdminNav();
 
 // Web Audio suara mekanik "tretetetet" + getar haptic terasa di HP (throttled 40ms, 18ms pulse)
 let _dialAudioCtx=null,_lastDialVib=0;
@@ -377,7 +378,7 @@ function updateSelection(){
 }
 let _mc=$('#moodCasual');if(_mc)_mc.onclick=()=>{kanjiMood='casual';updateKanjiMeta()};
 let _ms=$('#moodSerious');if(_ms)_ms.onclick=()=>{kanjiMood='serious';updateKanjiMeta()};
-function show(id){if(id!=="quiz"&&window.kanjiQuizActive&&typeof stop==='function')stop();if(id!=="vocab"&&window.vocabActive&&typeof vStop==='function')vStop();if(id!=="bunpou"&&window.bunpouActive&&typeof bStop==='function')bStop();document.querySelector("#accountOpen").disabled=id==="quiz";["setup","kanji","quiz","results","library","pvp","leaderboard","vocab","bunpou","studyGroup","exam","learn","listening","shop","teacherDash","adminDash"].forEach(x=>{let node=document.getElementById(x);if(node)node.classList.toggle("hidden",x!==id)});window.scrollTo(0,0);if(id==="setup"){window.dispatchEvent(new Event("kanji:board-refresh"));if(typeof updateGarden==='function')try{updateGarden()}catch(_){}}}
+function show(id){if(id!=="quiz"&&window.kanjiQuizActive&&typeof stop==='function')stop();if(id!=="vocab"&&window.vocabActive&&typeof vStop==='function')vStop();if(id!=="bunpou"&&window.bunpouActive&&typeof bStop==='function')bStop();if(id!=="pvp"){if(window.pvpAutoQueueStop)window.pvpAutoQueueStop();if(window.pvpBotActive&&window.pvpBotStop)window.pvpBotStop()}document.querySelector("#accountOpen").disabled=id==="quiz";["setup","kanji","quiz","results","library","pvp","leaderboard","vocab","bunpou","studyGroup","exam","learn","listening","shop","teacherDash","adminDash"].forEach(x=>{let node=document.getElementById(x);if(node)node.classList.toggle("hidden",x!==id)});window.scrollTo(0,0);if(id==="setup"){window.dispatchEvent(new Event("kanji:board-refresh"));if(typeof updateGarden==='function')try{updateGarden()}catch(_){}}}
 window.openKanjiSetup=function(dayNum){
   if(window.pvpActive){showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');return}
   if(!document.querySelector('#quiz').classList.contains('hidden')){if(!confirm('Akhiri sesi latihan kanji? Progres sesi tidak akan disimpan.'))return;stop()}

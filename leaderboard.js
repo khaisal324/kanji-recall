@@ -786,8 +786,8 @@ async function openAdminDash(initialTab){
 
   try{
     const [aRes,rRes]=await Promise.all([
-      client.rpc('kanji_board_status'),
-      client.rpc('kanji_reports_list',{p_status:'open',p_limit:1}).catch(()=>({data:null}))
+      Promise.resolve(client.rpc('kanji_board_status')).catch(()=>({data:null})),
+      Promise.resolve(client.rpc('kanji_reports_list',{p_status:'open',p_limit:1})).catch(()=>({data:null}))
     ]);
     if(token!==boardToken||!box.isConnected)return;
     const isAdmin=!!(aRes?.data?.admin);
