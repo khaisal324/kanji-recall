@@ -150,7 +150,7 @@ async function loadTeacherPanel(token){
       slot.innerHTML=`<section class="card board-admin teacher-panel"><div class="board-admin-head"><div><div class="eyebrow muted">KHUSUS GURU</div><h2 class="pvp-title">Rapor Siswa <span>✳</span></h2></div><span class="board-admin-tag">Guru</span></div><p class="board-explain">Akun Anda memiliki akses guru, tetapi belum menjadi ketua/admin di Grup Belajar mana pun. Buka menu <b>Grup belajar</b> untuk membuat atau mengelola grup kelas.</p></section>`;
       return;
     }
-    let state={groupId:groups[0].id,days:14,mode:'all',materi:'all',search:'',tab:'students',studentFilter:'',report:null};
+    let state={groupId:groups[0].id,days:14,mode:'all',materi:'all',search:'',tab:'students',weeklyFilter:'all',studentFilter:'',report:null};
     slot.innerHTML=`<section class="card board-admin teacher-panel">
       <div class="board-admin-head">
         <div>
@@ -171,6 +171,7 @@ async function loadTeacherPanel(token){
         <div class="teacher-tabs" role="tablist">
           <button type="button" class="board-day-chip active" id="tTabStudents" role="tab" aria-selected="true">Rapor Nilai Tertinggi</button>
           <button type="button" class="board-day-chip" id="tTabSessions" role="tab" aria-selected="false">Detail Sesi</button>
+          <button type="button" class="board-day-chip" id="tTabWeekly" role="tab" aria-selected="false">📅 Keaktifan Mingguan</button>
           <button type="button" class="board-day-chip" id="tTabTasks" role="tab" aria-selected="false">📌 Tugas &amp; Pengumuman</button>
         </div>
         <div class="teacher-actions">
@@ -354,11 +355,16 @@ async function loadTeacherPanel(token){
     function renderTeacherBody(){
       let tabStudents=slot.querySelector('#tTabStudents');
       let tabSessions=slot.querySelector('#tTabSessions');
+      let tabWeekly=slot.querySelector('#tTabWeekly');
       let tabTasks=slot.querySelector('#tTabTasks');
       tabStudents.classList.toggle('active',state.tab==='students');
       tabStudents.setAttribute('aria-selected',String(state.tab==='students'));
       tabSessions.classList.toggle('active',state.tab==='sessions');
       tabSessions.setAttribute('aria-selected',String(state.tab==='sessions'));
+      if(tabWeekly){
+        tabWeekly.classList.toggle('active',state.tab==='weekly');
+        tabWeekly.setAttribute('aria-selected',String(state.tab==='weekly'));
+      }
       if(tabTasks){
         tabTasks.classList.toggle('active',state.tab==='tasks');
         tabTasks.setAttribute('aria-selected',String(state.tab==='tasks'));
@@ -369,6 +375,11 @@ async function loadTeacherPanel(token){
         return;
       }
       if(!state.report){bodyEl.textContent='Belum ada data rapor.';return}
+      if(state.tab==='weekly'){
+        chipEl.classList.add('hidden');chipEl.innerHTML='';
+        renderTeacherWeekly();
+        return;
+      }
       let {byUser,bestSet}=computeBestSessions();
       let isFilteredMateri=state.materi&&state.materi!=='all';
       let materiName=materiKeyLabel(state.materi);
@@ -471,6 +482,74 @@ async function loadTeacherPanel(token){
             }).join('')}</tbody>
           </table></div>`;
       }
+    }
+
+    function renderTeacherWeekly(){
+      let today=wibTodayStr();
+      let days7=[];
+      for(let i=6;i>=0;i--)days7.push(shiftDateStr(today,-i));
+      let daySet=new Set(days7);
+      let sessions=(state.report&&state.report.sessions)||[];
+      let counts=new Map();
+      let totalSess7=0;
+      for(let s of sessions){
+        if(state.mode!=='all'&&s.mode!==state.mode)continue;
+        if(!s.completed_at)continue;
+        let dStr=new Date(Date.parse(s.completed_at)+7*3600000).toISOString().slice(0,10);
+        if(!daySet.has(dStr))continue;
+        totalSess7++;
+        let m=counts.get(s.user_id);
+        if(!m){m={};counts.set(s.user_id,m)}
+        m[dStr]=(m[dStr]||0)+1;
+      }
+      let allStu=filteredStudents().map(s=>{
+        let m=counts.get(s.user_id)||{};
+        let activeDays=0,total=0;
+        for(let d of days7){let n=m[d]||0;if(n>0){activeDays++;total+=n}}
+        return Object.assign({},s,{wMap:m,wDays:activeDays,wTotal:total});
+      });
+      let activeCnt=allStu.filter(s=>s.wTotal>0).length;
+      let zeroCnt=allStu.length-activeCnt;
+      let shown=state.weeklyFilter==='zero'?allStu.filter(s=>s.wTotal===0):state.weeklyFilter==='active'?allStu.filter(s=>s.wTotal>0):allStu;
+      shown.sort((a,b)=>state.weeklyFilter==='zero'?a.display_name.localeCompare(b.display_name):(b.wDays-a.wDays||b.wTotal-a.wTotal||a.display_name.localeCompare(b.display_name)));
+
+      const wdNames=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+      let colHeads=days7.map(d=>{
+        let dt=new Date(d+'T00:00:00Z');
+        let wd=wdNames[dt.getUTCDay()];
+        return `<th class="wk-col">${wd}<small>${d.slice(8)}</small></th>`;
+      }).join('');
+
+      bodyEl.innerHTML=`
+        <div class="wk-kpis">
+          <div class="wk-kpi"><b>${activeCnt} / ${allStu.length}</b><small>AKTIF 7 HARI INI</small></div>
+          <div class="wk-kpi ${zeroCnt>0?'warn':''}"><b>${zeroCnt}</b><small>BELUM LATIHAN (0 SESI)</small></div>
+          <div class="wk-kpi"><b>${totalSess7}</b><small>TOTAL SESI 7 HARI</small></div>
+        </div>
+        <div class="wk-filters">
+          <button type="button" class="board-day-chip ${state.weeklyFilter==='all'?'active':''}" data-wkf="all">Semua (${allStu.length})</button>
+          <button type="button" class="board-day-chip ${state.weeklyFilter==='zero'?'active':''}" data-wkf="zero">⚠️ Belum latihan (${zeroCnt})</button>
+          <button type="button" class="board-day-chip ${state.weeklyFilter==='active'?'active':''}" data-wkf="active">✅ Aktif (${activeCnt})</button>
+        </div>
+        ${shown.length?`<div class="board-table-wrap"><table class="board-table teacher-table wk-table">
+          <thead><tr><th>NAMA SISWA</th>${colHeads}<th>HARI</th><th>SESI</th></tr></thead>
+          <tbody>${shown.map(s=>{
+            let sub=s.full_name&&s.username?`<small class="t-sub">@${escapeBoard(s.username)}</small>`:(!s.full_name?`<small class="t-sub warn">Belum isi nama asli</small>`:'');
+            let cells=days7.map(d=>{
+              let n=s.wMap[d]||0;
+              return `<td class="wk-cell">${n>0?`<span class="wk-dot on" title="${d}: ${n} sesi">${n}</span>`:'<span class="wk-dot off">·</span>'}</td>`;
+            }).join('');
+            return `<tr>
+              <td><button type="button" class="t-name-btn" data-tuser="${escapeBoard(s.user_id)}">${escapeBoard(s.display_name)}</button>${sub}</td>
+              ${cells}
+              <td><b>${s.wDays}/7</b></td>
+              <td>${s.wTotal}</td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table></div>`:'<p class="hint">Tidak ada siswa pada filter ini.</p>'}`;
+
+      bodyEl.querySelectorAll('[data-wkf]').forEach(b=>b.onclick=()=>{state.weeklyFilter=b.dataset.wkf;renderTeacherWeekly()});
+      bodyEl.querySelectorAll('[data-tuser]').forEach(b=>b.onclick=()=>{state.studentFilter=b.dataset.tuser;state.tab='sessions';renderTeacherBody()});
     }
 
     async function renderTeacherTasks(){
@@ -741,6 +820,7 @@ async function loadTeacherPanel(token){
     slot.querySelector('#tSearch').oninput=e=>{state.search=e.target.value;renderTeacherBody()};
     slot.querySelector('#tTabStudents').onclick=()=>{state.tab='students';if(!state.report)fetchTeacherReport();else renderTeacherBody()};
     slot.querySelector('#tTabSessions').onclick=()=>{state.tab='sessions';if(!state.report)fetchTeacherReport();else renderTeacherBody()};
+    slot.querySelector('#tTabWeekly').onclick=()=>{state.tab='weekly';if(!state.report)fetchTeacherReport();else renderTeacherBody()};
     slot.querySelector('#tTabTasks').onclick=()=>{state.tab='tasks';renderTeacherBody()};
     slot.querySelector('#tReload').onclick=fetchTeacherReport;
     slot.querySelector('#tExport').onclick=exportTeacherExcel;

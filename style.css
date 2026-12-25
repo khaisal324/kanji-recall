@@ -1158,7 +1158,7 @@ html[data-theme="dark"] .coin-badge{background:#3b3119;border-color:#6d5824;colo
 .shop-checkin{margin:0 !important;width:auto !important;background:#fff !important;color:#27472a !important;padding:10px 16px !important;border-radius:12px;font-weight:700;border:0;cursor:pointer}
 .shop-checkin.done{background:rgba(255,255,255,.2) !important;color:#eef8ea !important;cursor:default}
 .shop-catalog{padding:18px 20px}
-.shop-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.shop-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .shop-tab{padding:10px 8px;border-radius:11px;border:1.5px solid #dce6d8;background:#fafcf9;color:#3c543e;font:700 12.5px/1.2 inherit;cursor:pointer;transition:all .15s}
 .shop-tab.active{border-color:#355838;background:#e8f2e4;color:#224225}
 .shop-grid{display:grid;gap:9px}
@@ -1563,3 +1563,46 @@ html[data-theme="dark"] .ch-eco-item{background:#182119 !important;border-color:
 html[data-theme="dark"] .ch-eco-item:hover{background:#202d22 !important;border-color:#5a845d !important}
 html[data-theme="dark"] .ch-eco-ico{background:rgba(74,222,128,.14);color:#b7f4c9}
 html[data-theme="dark"] .share-preview-wrap{background:#121913}
+/* Toko Koin Fase 2: Misi Harian & Streak Freeze + Matriks Mingguan Guru + Mode Belajar Bunpou */
+.shop-missions{margin-bottom:16px}
+.shop-missions-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.shop-freeze-pill{font-size:.8rem;font-weight:700;padding:5px 11px;border-radius:999px;background:#e6f4fb;color:#175676;border:1px solid #c3e3f4}
+.mission-list{display:flex;flex-direction:column;gap:9px}
+.mission-row{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:12px;border:1px solid #e2ebe0;background:#fbfdfb;flex-wrap:wrap}
+.mission-row.is-ready{border-color:#74a878;background:#f2f9f1}
+.mission-row.is-claimed{opacity:.75}
+.mission-ico{width:36px;height:36px;border-radius:10px;background:rgba(53,83,56,.1);display:grid;place-items:center;font-size:1.05rem;flex-shrink:0}
+.mission-copy{flex:1 1 180px;min-width:0}
+.mission-copy b{display:block;font-size:.9rem}
+.mission-copy small{display:block;font-size:.78rem;color:#627363;margin-top:1px}
+.sw-freeze{background:#e6f4fb !important}
+.learn-options-stack{grid-template-columns:1fr !important}
+.wk-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.wk-kpi{padding:12px;border-radius:12px;background:rgba(53,83,56,.05);border:1px solid rgba(53,83,56,.1);text-align:center}
+.wk-kpi.warn{background:#fff7e6;border-color:#f2d28b}
+.wk-kpi b{display:block;font-size:1.25rem;color:#243c27}
+.wk-kpi.warn b{color:#9a5b00}
+.wk-kpi small{display:block;font-size:.7rem;font-weight:700;color:#647565;margin-top:2px;letter-spacing:.04em}
+.wk-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.wk-col{text-align:center !important;padding:8px 6px !important;white-space:nowrap}
+.wk-col small{display:block;font-weight:600;opacity:.75;font-size:.72rem}
+.wk-cell{text-align:center !important;padding:8px 4px !important}
+.wk-dot{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;font-size:.78rem;font-weight:700}
+.wk-dot.on{background:#355338;color:#fff}
+.wk-dot.off{color:#b6c2b5;background:rgba(53,83,56,.05)}
+@media(max-width:650px){
+  .shop-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wk-kpis{grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .wk-kpi{padding:9px 6px}
+  .wk-kpi b{font-size:1.05rem}
+}
+html[data-theme="dark"] .shop-freeze-pill{background:rgba(56,189,248,.16);color:#bae6fd;border-color:rgba(56,189,248,.3)}
+html[data-theme="dark"] .mission-row{background:#182119;border-color:#2b3b2d}
+html[data-theme="dark"] .mission-row.is-ready{background:#1d2e20;border-color:#5a8a5f}
+html[data-theme="dark"] .mission-copy small,html[data-theme="dark"] .wk-kpi small{color:#a8bca6}
+html[data-theme="dark"] .wk-kpi{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+html[data-theme="dark"] .wk-kpi.warn{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
+html[data-theme="dark"] .wk-kpi b{color:#e6f2e5}
+html[data-theme="dark"] .wk-kpi.warn b{color:#fde68a}
+html[data-theme="dark"] .wk-dot.on{background:#6d9468;color:#101b12}
+html[data-theme="dark"] .wk-dot.off{background:rgba(255,255,255,.05);color:#5a6c5b}

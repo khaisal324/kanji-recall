@@ -1,31 +1,31 @@
 // Service Worker ZuttoKanji — cache aset inti & seluruh materi latihan agar bisa dipakai 100% offline.
-const CACHE_NAME = 'zuttokanji-v78';
+const CACHE_NAME = 'zuttokanji-v79';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './style.css?v=78',
+  './style.css?v=79',
   './logo-zutto.webp',
   './icon-192.png',
   './icon-512.png',
   './data.js?v=61',
   './categories.js?v=61',
   './app.js?v=74',
-  './stats.js?v=61',
+  './stats.js?v=79',
   './cloud.js?v=71',
   './library.js?v=61',
   './garden.js?v=61',
   './home-online.js?v=74',
-  './listening.js?v=74',
-  './share-card.js?v=74',
+  './listening.js?v=79',
+  './share-card.js?v=79',
   './report.js?v=67',
   './ads.js?v=68',
   './analytics.js?v=64',
-  './vocabulary-data.js?v=74',
-  './vocabulary.js?v=74',
-  './bunpou-data.js?v=74',
-  './bunpou.js?v=74',
-  './learn.js?v=74',
+  './vocabulary-data.js?v=79',
+  './vocabulary.js?v=79',
+  './bunpou-data.js?v=79',
+  './bunpou.js?v=79',
+  './learn.js?v=79',
   './radicals.js?v=60'
 ];
 

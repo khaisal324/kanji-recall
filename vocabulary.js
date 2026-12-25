@@ -1,5 +1,5 @@
 // Mode kosakata (Kotoba) — selaras dengan layout, pengaturan waktu, hasil, dan format data Kanji.
-let vSelected=new Set([1]),vMood='serious',vDial=null,vQueue=[],vIndex=0,vAnswers=[],vClock=null,vEnd=0,vTime=0,vAnswered=false,vStartedAt=0,vFinishing=false,vNextTimer=null;
+let vSelected=new Set([1]),vMood='serious',vSessionMode='quiz',vDial=null,vQueue=[],vIndex=0,vAnswers=[],vClock=null,vEnd=0,vTime=0,vAnswered=false,vStartedAt=0,vFinishing=false,vNextTimer=null;
 let vTimeMode='total',vTotalVal=300,vTotalDeadline=null,vTotalInterval=null,vEndedByTotal=false,vEndedEarly=false,vLimitVal=0;
 window.vocabActive=false;
 const vbox=document.querySelector('#vocab');let vDays=[],vocabLoading=null;
@@ -75,6 +75,12 @@ function vSetup(){
           <div class="step">02</div>
           <div><h3>Atur sesi</h3><p>Pengaturan latihan selaras dengan mode Kanji.</p></div>
         </div>
+        <div class="mode-toggle" role="radiogroup" aria-label="Pilih jenis sesi kosakata">
+          <button type="button" class="mode-opt ${vSessionMode!=='learn'?'active':''}" id="vModeQuiz" role="radio" aria-checked="${vSessionMode!=='learn'}" data-vmode="quiz"><b>Kuis</b><small>diuji, ada nilai</small></button>
+          <button type="button" class="mode-opt ${vSessionMode==='learn'?'active':''}" id="vModeLearn" role="radio" aria-checked="${vSessionMode==='learn'}" data-vmode="learn"><b>Belajar</b><small>kartu, tanpa nilai</small></button>
+        </div>
+        <p class="mode-hint" id="vModeHint">${vSessionMode==='learn'?'Mode belajar: kartu kosakata + 4 pilihan. Tanpa timer, tanpa nilai, tidak masuk leaderboard.':'Kuis: pilih arti yang tepat dan dapatkan nilai. Mode Belajar memakai materi yang sama, tanpa timer.'}</p>
+        <div id="vQuizOnlySettings" class="${vSessionMode==='learn'?'hidden':''}">
         <label>Mood latihan <span id="vMoodBadge">100% SOAL</span></label>
         <div class="mood-toggle" role="radiogroup" aria-label="Pilih mood latihan">
           <button type="button" class="mood-opt ${vMood==='casual'?'active':''}" id="vMoodCasual" role="radio" aria-checked="${vMood==='casual'}" data-mood="casual"><b>☕ Santai</b><small>50% soal · pemanasan</small></button>
@@ -105,13 +111,27 @@ function vSetup(){
           <input type="hidden" id="vSeconds" value="${vTime||10}">
           <p class="hint">Jika waktu habis, soal dinilai belum tepat.</p>
         </div>
-        <button class="primary" id="vStart" type="button">Mulai latihan <span>↗</span></button>
+        </div>
+        <button class="primary" id="vStart" type="button">${vSessionMode==='learn'?'Mulai belajar':'Mulai latihan'} <span>↗</span></button>
         <div class="settings-foot">✦ &nbsp; Satu langkah kecil untuk kemajuan besar.</div>
       </section>
     </div>
     <footer>BUILT FOR YOUR JAPANESE JOURNEY <span>がんばって！</span></footer>`;
 
   document.querySelector('#vBack').onclick=()=>{show('setup');vNav('home')};
+  function vSyncSessionMode(){
+    let isL=vSessionMode==='learn';
+    let mq=document.querySelector('#vModeQuiz'),ml=document.querySelector('#vModeLearn');
+    if(mq){mq.classList.toggle('active',!isL);mq.setAttribute('aria-checked',String(!isL))}
+    if(ml){ml.classList.toggle('active',isL);ml.setAttribute('aria-checked',String(isL))}
+    let qs=document.querySelector('#vQuizOnlySettings');if(qs)qs.classList.toggle('hidden',isL);
+    let mh=document.querySelector('#vModeHint');
+    if(mh)mh.textContent=isL?'Mode belajar: kartu kosakata + 4 pilihan. Tanpa timer, tanpa nilai, tidak masuk leaderboard.':'Kuis: pilih arti yang tepat dan dapatkan nilai. Mode Belajar memakai materi yang sama, tanpa timer.';
+    let sb=document.querySelector('#vStart');
+    if(sb)sb.innerHTML=(isL?'Mulai belajar':'Mulai latihan')+' <span>↗</span>';
+  }
+  document.querySelector('#vModeQuiz').onclick=()=>{vSessionMode='quiz';vSyncSessionMode()};
+  document.querySelector('#vModeLearn').onclick=()=>{vSessionMode='learn';vSyncSessionMode()};
   document.querySelector('#vMoodCasual').onclick=()=>{vMood='casual';vUpdateMeta()};
   document.querySelector('#vMoodSerious').onclick=()=>{vMood='serious';vUpdateMeta()};
   document.querySelector('#vTimeModeGroup').onclick=e=>{
@@ -134,7 +154,7 @@ function vSetup(){
     document.querySelector('#vSeconds').value=vTime;
     document.querySelectorAll('#vSecondsGroup button').forEach(x=>{let on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-checked',String(on))});
   };
-  document.querySelector('#vStart').onclick=()=>vStart();
+  document.querySelector('#vStart').onclick=()=>vSessionMode==='learn'?vStartLearn():vStart();
   let curDay=[...vSelected][0]||vDays[0]||1;
   let items=vDays.map(d=>{
     let list=(window.VOCAB_DATA||[]).filter(x=>x.day===d);
@@ -404,6 +424,59 @@ async function vFinish(){
     let a=missed[Number(btn.dataset.vrep)];
     if(a&&window.openQuestionReport)openQuestionReport({mode:'vocabulary',day:a.q.day,question:a.q.indonesian,expected:a.q.answer,userAnswer:a.typed||''});
   });
+}
+
+function vStartLearn(){
+  let pool=vPool().slice();
+  if(!pool.length)return;
+  for(let i=pool.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  let idx=0,done=0,autoT=null,curDay=[...vSelected][0]||1;
+  function stopL(){clearTimeout(autoT);autoT=null}
+  function drawCard(){
+    stopL();
+    if(idx>=pool.length){
+      vbox.innerHTML=`<button class="back" id="vlBack" type="button">← Kembali ke pengaturan</button><div class="card quiz-card learn-card"><div class="learn-eyebrow">SESI BELAJAR SELESAI ✦</div><h2 style="font:30px Georgia,serif;font-weight:400;margin:8px 0">Mantap! Semua kartu sudah dikenal.</h2><p class="quiz-prompt">Kamu telah meninjau ${done} kosakata Day ${String(curDay).padStart(2,'0')} tanpa tekanan waktu.</p><div class="result-actions"><button class="primary" id="vlToQuiz" type="button">Lanjut ke Kuis ↗</button><button class="secondary" id="vlAgain" type="button">Belajar lagi</button><button class="secondary" id="vlSet" type="button">Pengaturan</button></div></div>`;
+      document.querySelector('#vlBack').onclick=document.querySelector('#vlSet').onclick=vSetup;
+      document.querySelector('#vlAgain').onclick=vStartLearn;
+      document.querySelector('#vlToQuiz').onclick=()=>{vSessionMode='quiz';vStart()};
+      return;
+    }
+    let q=pool[idx];
+    let opts=vChoices(q);
+    let answered=false;
+    vbox.innerHTML=`<div class="learn-top"><button class="back" id="vlBack" type="button">← Kembali ke pengaturan</button><div class="learn-meta"><span class="learn-chip">Day ${q.day}</span><span class="learn-count">Kartu ${idx+1} / ${pool.length}</span></div></div>
+      <div class="learn-progress"><span style="width:${Math.round(idx/pool.length*100)}%"></span></div>
+      <div class="card quiz-card learn-card" id="vlCard">
+        <div class="learn-eyebrow">KENALI DULU · TANPA NILAI</div>
+        <div class="bunpou-question" style="margin:12px 0 6px">${vEsc(q.indonesian)}</div>
+        <div class="learn-prompt">Pilih bahasa Jepang yang tepat</div>
+        <div class="learn-options" id="vlOpts">${opts.map(o=>`<button type="button" class="learn-opt" data-opt="${vEsc(o)}">${vEsc(o)}</button>`).join('')}</div>
+        <div class="learn-reveal" id="vlReveal" hidden><div class="learn-answer"><b>${vEsc(q.answer)}</b><span>${vEsc(q.indonesian)}</span></div><button class="secondary learn-next" id="vlNext" type="button">Lanjut <span>→</span></button></div>
+        <div class="learn-toast" id="vlToast" role="status"></div>
+      </div>
+      <div class="learn-foot"><button class="text-btn" id="vlSkip" type="button">Lewati kartu ini</button><button class="text-btn" id="vlReport" type="button">⚑ Lapor soal</button><button class="text-btn" id="vlEnd" type="button">Akhiri belajar</button></div>`;
+    document.querySelector('#vlBack').onclick=document.querySelector('#vlEnd').onclick=()=>{stopL();vSetup()};
+    document.querySelector('#vlSkip').onclick=()=>{stopL();idx++;drawCard()};
+    document.querySelector('#vlReport').onclick=()=>{if(window.openQuestionReport)openQuestionReport({mode:'vocabulary',day:q.day,question:q.indonesian,expected:q.answer,userAnswer:''})};
+    document.querySelector('#vlNext').onclick=()=>{stopL();idx++;drawCard()};
+    vbox.querySelectorAll('#vlOpts button').forEach(btn=>btn.onclick=()=>{
+      if(answered)return;
+      answered=true;done++;
+      let ok=btn.dataset.opt===q.answer;
+      let card=document.querySelector('#vlCard');
+      if(card){card.classList.remove('card-correct','card-wrong');void card.offsetWidth;card.classList.add(ok?'card-correct':'card-wrong')}
+      if(window.playAnswerSound)window.playAnswerSound(ok);
+      vbox.querySelectorAll('#vlOpts button').forEach(b=>{
+        b.disabled=true;
+        if(b.dataset.opt===q.answer)b.classList.add('is-right');
+        else if(!ok&&b===btn)b.classList.add('is-wrong');
+      });
+      let rev=document.querySelector('#vlReveal');if(rev)rev.hidden=false;
+      let tst=document.querySelector('#vlToast');if(tst)tst.textContent=ok?'Tepat! Lanjut otomatis…':'Belum tepat — perhatikan jawabannya ya.';
+      if(ok){autoT=setTimeout(()=>{idx++;drawCard()},900)}
+    });
+  }
+  drawCard();
 }
 
 let _vo=document.querySelector('#vocabOpen');if(_vo)_vo.onclick=()=>openVocabulary();

@@ -135,6 +135,25 @@
     return curY;
   }
 
+  async function resolveShareName(explicitName){
+    if(explicitName) return String(explicitName).trim();
+    try{
+      let cached = localStorage.getItem('kanji_share_username');
+      if(cached && window.cloudUser) return cached;
+    }catch(_){}
+    if(window.cloudUser && typeof client !== 'undefined' && client){
+      try{
+        let { data } = await Promise.resolve(client.rpc('kanji_profile_get')).catch(() => ({ data: null }));
+        if(data && data.username){
+          try{ localStorage.setItem('kanji_share_username', data.username); }catch(_){}
+          return data.username;
+        }
+      }catch(_){}
+      if(window.cloudUser.email) return window.cloudUser.email.split('@')[0];
+    }
+    return '';
+  }
+
   window.openShareCard = async function(opts){
     const o = Object.assign({
       badge: 'HASIL LATIHAN',
@@ -144,8 +163,11 @@
       stats: [],
       note: 'Sedikit demi sedikit, menuju N4.',
       filename: 'zuttokanji-hasil.png',
-      accent: '#2f5a34'
+      accent: '#2f5a34',
+      username: ''
     }, opts || {});
+
+    const userName = await resolveShareName(o.username);
 
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
@@ -180,7 +202,7 @@
     roundRect(ctx, 74, 88, 932, 1174, 44);
     ctx.stroke();
 
-    // 3. Header Brand (Logo + ZuttoKanji + tanggal)
+    // 3. Header Brand (Logo + ZuttoKanji + tanggal & username)
     const logo = await loadLogo();
     if(logo){
       ctx.save();
@@ -194,11 +216,20 @@
     ctx.textAlign = 'left';
     ctx.fillText('ZuttoKanji', logo ? 212 : 132, 184);
 
-    ctx.fillStyle = '#6b7e6d';
-    ctx.font = '600 22px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'right';
     const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-    ctx.fillText(todayStr, 948, 182);
+    if(userName){
+      ctx.fillStyle = '#2c5234';
+      ctx.font = '700 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText('@' + userName.slice(0, 22), 948, 168);
+      ctx.fillStyle = '#6b7e6d';
+      ctx.font = '600 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText(todayStr, 948, 198);
+    }else{
+      ctx.fillStyle = '#6b7e6d';
+      ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText(todayStr, 948, 182);
+    }
 
     // 4. Pill kategori
     ctx.textAlign = 'center';

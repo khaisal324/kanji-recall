@@ -463,6 +463,11 @@
       mode:'poin',
       result:{mine:st.myScore,theirs:st.botScore,winner}
     });
+    try{
+      let td=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+      let arr=JSON.parse(localStorage.getItem('kanji_missions_'+td)||'[]');
+      if(!arr.includes('pvp_1')){arr.push('pvp_1');localStorage.setItem('kanji_missions_'+td,JSON.stringify(arr))}
+    }catch(_){}
     if(window.claimShopReward)window.claimShopReward('pvp',st.roomId,winner==='me'?1:0);
 
     let main=document.querySelector('#groupMain');

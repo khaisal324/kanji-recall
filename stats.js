@@ -38,8 +38,25 @@ function renderAnkiAnalytics(){
   }
   let todayKey=localDayKey(today);
   let yest=new Date(today.getTime()-86400000),yestKey=localDayKey(yest);
-  let cursor=byDay[todayKey]?new Date(today):byDay[yestKey]?new Date(yest):null;
-  while(cursor&&byDay[localDayKey(cursor)]){curStreak++;cursor=new Date(cursor.getTime()-86400000)}
+  let frozenSet=new Set();
+  try{
+    let fc=JSON.parse(localStorage.getItem('kanji_freeze_cache')||'null');
+    if(fc&&Array.isArray(fc.days))fc.days.forEach(d=>frozenSet.add(d));
+    // Jika kemarin bolos tapi 2 hari lalu aktif & punya Streak Freeze, lindungi otomatis sekali.
+    let twoAgoKey=localDayKey(new Date(today.getTime()-2*86400000));
+    if(!byDay[yestKey]&&!frozenSet.has(yestKey)&&byDay[twoAgoKey]&&fc&&fc.freezes>0&&window.cloudUser&&typeof client!=='undefined'&&client&&!window.__freezeAutoTried){
+      window.__freezeAutoTried=true;
+      Promise.resolve(client.rpc('kanji_shop_use_freeze',{p_day:yestKey})).then(r=>{
+        if(r&&r.data&&r.data.used){
+          try{localStorage.setItem('kanji_freeze_cache',JSON.stringify({freezes:r.data.streak_freezes,days:r.data.frozen_days||[]}))}catch(_){}
+          if(window.showToast)showToast('🧊 Streak Freeze otomatis melindungi streak kemarin!','good');
+          renderAnkiAnalytics();
+        }
+      }).catch(()=>{});
+    }
+  }catch(_){}
+  let cursor=byDay[todayKey]?new Date(today):(byDay[yestKey]||frozenSet.has(yestKey))?new Date(yest):null;
+  while(cursor&&(byDay[localDayKey(cursor)]||frozenSet.has(localDayKey(cursor)))){curStreak++;cursor=new Date(cursor.getTime()-86400000)}
 
   // Heatmap 91 hari (13 minggu x 7 hari)
   let hmCells=[],active90=0;

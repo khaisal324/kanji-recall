@@ -15,8 +15,25 @@ const SHOP_PREVIEW_ITEMS=[
   {id:'theme_default',category:'theme',name:'Matcha Asli',description:'Palet hijau tenang bawaan ZuttoKanji.',price:0,icon:'🍃'},
   {id:'theme_sakura',category:'theme',name:'Sakura Lembut',description:'Aksen merah muda sakura yang hangat.',price:500,icon:'🌸'},
   {id:'theme_indigo',category:'theme',name:'Aizome Indigo',description:'Aksen biru nila tradisional Jepang.',price:600,icon:'🌊'},
-  {id:'theme_amber',category:'theme',name:'Senja Kyoto',description:'Aksen hangat cokelat keemasan sore hari.',price:500,icon:'🌅'}
+  {id:'theme_amber',category:'theme',name:'Senja Kyoto',description:'Aksen hangat cokelat keemasan sore hari.',price:500,icon:'🌅'},
+  {id:'streak_freeze',category:'boost',name:'Streak Freeze',description:'Melindungi streak belajarmu selama 1 hari jika lupa latihan. Maksimal simpan 3.',price:200,icon:'🧊'}
 ];
+function shopWibToday(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10)}
+function shopLocalMissions(){
+  let today=shopWibToday(),done=new Set();
+  try{
+    let raw=JSON.parse(localStorage.getItem('kanji_missions_'+today)||'[]');
+    if(Array.isArray(raw))raw.forEach(x=>done.add(x));
+  }catch(_){}
+  // Auto-deteksi latihan selesai hari ini (WIB) dari stats.history
+  try{
+    if(typeof stats!=='undefined'&&Array.isArray(stats.history)){
+      let hasToday=stats.history.some(h=>h&&h.date&&new Date(Date.parse(h.date)+7*3600000).toISOString().slice(0,10)===today);
+      if(hasToday)done.add('practice_1');
+    }
+  }catch(_){}
+  return done;
+}
 
 async function openShop(){
   if(window.pvpActive){if(window.showToast)showToast('Selesaikan atau tinggalkan pertandingan terlebih dahulu.','warn');return}
@@ -50,6 +67,7 @@ async function loadShopState(){
     let {data,error}=await client.rpc('kanji_shop_state');
     if(error)throw error;
     shopState=data;
+    try{localStorage.setItem('kanji_freeze_cache',JSON.stringify({freezes:Number(data.streak_freezes||0),days:Array.isArray(data.frozen_days)?data.frozen_days:[]}))}catch(_){}
     if(window.applyShopCosmetics&&data.equipped)window.applyShopCosmetics(data.equipped);
     if(window.paintCoinBadge)window.paintCoinBadge(data.coins);
     renderShop();
@@ -62,14 +80,33 @@ async function loadShopState(){
 function renderShop(){
   if(!shopEl||!shopState)return;
   let s=shopState,owned=new Set(s.owned||[]),eq=s.equipped||{};
+  let freezes=Number(s.streak_freezes||0);
+  let claimedMissions=new Set(Array.isArray(s.claimed_missions)?s.claimed_missions:[]);
+  let doneMissions=shopLocalMissions();
+  let missions=[
+    {id:'practice_1',ico:'🎯',title:'Selesaikan 1 latihan hari ini',desc:'Kanji, Kotoba, atau Bunpou',goLabel:'Mulai latihan →',go:()=>window.openKanjiSetup&&window.openKanjiSetup()},
+    {id:'choukai_1',ico:'♫',title:'Tonton 1 episode Choukai',desc:'Tandai selesai di menu Listening',goLabel:'Buka Listening →',go:()=>{show('listening');if(typeof activateNav==='function')activateNav('listening');if(window.renderListeningHub)window.renderListeningHub()}},
+    {id:'pvp_1',ico:'⚔',title:'Main 1 pertandingan PvP',desc:'Cari lawan otomatis atau tanding grup',goLabel:'Buka PvP →',go:()=>window.openPvp&&window.openPvp()}
+  ];
   let cats=[
     {id:'turtle',label:'🐢 Kura-kura',desc:'Skin kura-kura di Beranda & perjalanan N4'},
     {id:'frame',label:'🖼️ Bingkai',desc:'Bingkai lencana akun & profil'},
-    {id:'theme',label:'🎨 Tema',desc:'Nuansa aksen warna seluruh aplikasi'}
+    {id:'theme',label:'🎨 Tema',desc:'Nuansa aksen warna seluruh aplikasi'},
+    {id:'boost',label:'🧊 Pelindung',desc:`Pelindung streak belajar · Dimiliki: ${freezes}/3`}
   ];
   let curCat=cats.find(c=>c.id===shopCat)||cats[0];
   let list=(s.items||[]).filter(x=>x.category===curCat.id);
   let cardsHtml=list.map(it=>{
+    if(it.id==='streak_freeze'){
+      let full=freezes>=3;
+      let canAfford=!s.guest&&!full&&s.coins>=it.price;
+      let act=s.guest
+        ?`<button type="button" class="shop-btn" data-login="1">🪙 ${it.price}</button>`
+        :full
+          ?`<button type="button" class="shop-btn is-equipped" disabled>Penuh (3/3)</button>`
+          :`<button type="button" class="shop-btn is-buy ${canAfford?'':'is-locked'}" data-buy="${shopEsc(it.id)}" ${canAfford?'':'disabled'}>🪙 ${it.price}</button>`;
+      return `<div class="shop-item ${freezes>0?'equipped':''}"><div class="shop-item-ico sw-freeze">${it.icon}</div><div class="shop-item-body"><b>${shopEsc(it.name)} <small style="font-weight:700;color:#2e6e35">(${freezes}/3)</small></b><small>${shopEsc(it.description)}</small></div>${act}</div>`;
+    }
     let isOwned=it.price===0||owned.has(it.id);
     let isEquipped=eq[it.category]===it.id;
     let canAfford=!s.guest&&s.coins>=it.price;
@@ -81,6 +118,19 @@ function renderShop(){
           ?`<button type="button" class="shop-btn" data-login="1">🪙 ${it.price}</button>`
           :`<button type="button" class="shop-btn is-buy ${canAfford?'':'is-locked'}" data-buy="${shopEsc(it.id)}" ${canAfford?'':'disabled'}>🪙 ${it.price}</button>`;
     return `<div class="shop-item ${isEquipped?'equipped':''}"><div class="shop-item-ico sw-${shopEsc(it.id)}">${it.icon}</div><div class="shop-item-body"><b>${shopEsc(it.name)}</b><small>${shopEsc(it.description)}</small></div>${actionHtml}</div>`;
+  }).join('');
+
+  let missionsHtml=missions.map(m=>{
+    let isClaimed=claimedMissions.has(m.id);
+    let isDone=isClaimed||doneMissions.has(m.id);
+    let btnHtml=s.guest
+      ?`<button type="button" class="shop-btn" data-login="1">Masuk</button>`
+      :isClaimed
+        ?`<button type="button" class="shop-btn is-equipped" disabled>✅ +15 🪙</button>`
+        :isDone
+          ?`<button type="button" class="shop-btn is-buy" data-mission="${m.id}">Klaim +15 🪙</button>`
+          :`<button type="button" class="text-btn" data-mgo="${m.id}">${m.goLabel}</button>`;
+    return `<div class="mission-row ${isClaimed?'is-claimed':isDone?'is-ready':''}"><span class="mission-ico">${m.ico}</span><div class="mission-copy"><b>${m.title}</b><small>${m.desc}</small></div>${btnHtml}</div>`;
   }).join('');
 
   let recentHtml=(s.recent&&s.recent.length)
@@ -109,6 +159,13 @@ function renderShop(){
             :'<button type="button" class="primary shop-checkin" id="shopCheckin">🎁 Klaim +10 koin harian</button>'}
       </div>
     </div>
+    <section class="card shop-missions">
+      <div class="shop-missions-head">
+        <div><div class="eyebrow muted">MISI HARIAN · RESET 00.00 WIB</div><h2 style="margin:4px 0 0;font-size:1.12rem">Bonus koin harian <span>✦</span></h2></div>
+        <span class="shop-freeze-pill" title="Pelindung streak tersimpan">🧊 ${freezes}/3 Freeze</span>
+      </div>
+      <div class="mission-list">${missionsHtml}</div>
+    </section>
     <section class="card shop-catalog">
       <div class="shop-tabs" role="tablist">
         ${cats.map(c=>`<button type="button" class="shop-tab ${c.id===shopCat?'active':''}" data-cat="${c.id}" role="tab" aria-selected="${c.id===shopCat}">${c.label}</button>`).join('')}
@@ -133,6 +190,17 @@ function renderShop(){
   };
   shopEl.querySelectorAll('.shop-tab').forEach(b=>b.onclick=()=>{shopCat=b.dataset.cat;renderShop()});
   shopEl.querySelectorAll('[data-login]').forEach(b=>b.onclick=()=>document.querySelector('#accountOpen').click());
+  shopEl.querySelectorAll('[data-mgo]').forEach(b=>b.onclick=()=>{let m=missions.find(x=>x.id===b.dataset.mgo);if(m&&m.go)m.go()});
+  shopEl.querySelectorAll('[data-mission]').forEach(b=>b.onclick=async()=>{
+    if(shopBusy)return;shopBusy=true;b.disabled=true;
+    try{
+      let {data,error}=await client.rpc('kanji_shop_claim_reward',{p_kind:'mission',p_ref:b.dataset.mission,p_score:0});
+      if(error)throw error;
+      if(data.awarded>0&&window.showToast)showToast('🪙 +'+data.awarded+' koin! '+(data.reason||'Misi selesai'),'good');
+      await loadShopState();
+    }catch(e){if(window.showToast)showToast(e.message,'bad');b.disabled=false}
+    finally{shopBusy=false}
+  });
   shopEl.querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{
     if(shopBusy)return;shopBusy=true;b.disabled=true;
     try{

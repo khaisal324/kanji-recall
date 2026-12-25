@@ -205,9 +205,14 @@
       }else{
         cur.add(id);
         saveDone(cur);
+        try{
+          let td=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+          let arr=JSON.parse(localStorage.getItem('kanji_missions_'+td)||'[]');
+          if(!arr.includes('choukai_1')){arr.push('choukai_1');localStorage.setItem('kanji_missions_'+td,JSON.stringify(arr))}
+        }catch(_){}
         if(window.KanjiTrack) KanjiTrack('choukai_done', { id });
         if(window.cloudUser && window.claimShopReward){
-          window.claimShopReward('practice', 'choukai-' + id, 1);
+          window.claimShopReward('choukai', id, 1);
         }else if(window.showToast){
           showToast('✓ Episode ditandai selesai!', 'good');
         }

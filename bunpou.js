@@ -1,5 +1,5 @@
 // Mode Bunpou (Pola Kalimat Minna no Nihongo 1, Bab 1-25) — selaras dengan Kanji & Kotoba.
-let bSelected=1,bMood='serious',bDial=null,bQueue=[],bIndex=0,bAnswers=[],bClock=null,bEnd=0,bTime=0,bAnswered=false,bStartedAt=0,bFinishing=false,bNextTimer=null;
+let bSelected=1,bMood='serious',bSessionMode='quiz',bDial=null,bQueue=[],bIndex=0,bAnswers=[],bClock=null,bEnd=0,bTime=0,bAnswered=false,bStartedAt=0,bFinishing=false,bNextTimer=null;
 let bTimeMode='total',bTotalVal=300,bTotalDeadline=null,bTotalInterval=null,bEndedByTotal=false,bEndedEarly=false,bAutoCheck=null;
 window.bunpouActive=false;
 const bbox=document.querySelector('#bunpou');let bunpouLoading=null;
@@ -147,6 +147,12 @@ function bSetup(){
           <div class="step">02</div>
           <div><h3>Atur sesi</h3><p>Pengaturan latihan selaras dengan mode Kanji &amp; Kotoba.</p></div>
         </div>
+        <div class="mode-toggle" role="radiogroup" aria-label="Pilih jenis sesi bunpou">
+          <button type="button" class="mode-opt ${bSessionMode!=='learn'?'active':''}" id="bModeQuiz" role="radio" aria-checked="${bSessionMode!=='learn'}" data-bmode="quiz"><b>Kuis</b><small>diuji, ada nilai</small></button>
+          <button type="button" class="mode-opt ${bSessionMode==='learn'?'active':''}" id="bModeLearn" role="radio" aria-checked="${bSessionMode==='learn'}" data-bmode="learn"><b>Belajar</b><small>kartu, tanpa nilai</small></button>
+        </div>
+        <p class="mode-hint" id="bModeHint">${bSessionMode==='learn'?'Mode belajar: kenali pola kalimat lewat 4 pilihan tanpa timer dan tanpa nilai.':'Kuis: ketik frasa bahasa Jepang dan dapatkan nilai. Mode Belajar memakai materi yang sama, tanpa timer.'}</p>
+        <div id="bQuizOnlySettings" class="${bSessionMode==='learn'?'hidden':''}">
         <label>Mood latihan <span id="bMoodBadge">100% SOAL</span></label>
         <div class="mood-toggle" role="radiogroup" aria-label="Pilih mood latihan">
           <button type="button" class="mood-opt ${bMood==='casual'?'active':''}" id="bMoodCasual" role="radio" aria-checked="${bMood==='casual'}" data-mood="casual"><b>☕ Santai</b><small>50% soal · pemanasan</small></button>
@@ -173,13 +179,27 @@ function bSetup(){
           </div>
           <p class="hint">Jika waktu habis, soal dinilai belum tepat.</p>
         </div>
-        <button class="primary" id="bStart" type="button">Mulai latihan <span>↗</span></button>
+        </div>
+        <button class="primary" id="bStart" type="button">${bSessionMode==='learn'?'Mulai belajar':'Mulai latihan'} <span>↗</span></button>
         <div class="settings-foot">✦ &nbsp; Satu langkah kecil untuk kemajuan besar.</div>
       </section>
     </div>
     <footer>BUILT FOR YOUR JAPANESE JOURNEY <span>がんばって！</span></footer>`;
 
   document.querySelector('#bBack').onclick=()=>{show('setup');bNav('home')};
+  function bSyncSessionMode(){
+    let isL=bSessionMode==='learn';
+    let mq=document.querySelector('#bModeQuiz'),ml=document.querySelector('#bModeLearn');
+    if(mq){mq.classList.toggle('active',!isL);mq.setAttribute('aria-checked',String(!isL))}
+    if(ml){ml.classList.toggle('active',isL);ml.setAttribute('aria-checked',String(isL))}
+    let qs=document.querySelector('#bQuizOnlySettings');if(qs)qs.classList.toggle('hidden',isL);
+    let mh=document.querySelector('#bModeHint');
+    if(mh)mh.textContent=isL?'Mode belajar: kenali pola kalimat lewat 4 pilihan tanpa timer dan tanpa nilai.':'Kuis: ketik frasa bahasa Jepang dan dapatkan nilai. Mode Belajar memakai materi yang sama, tanpa timer.';
+    let sb=document.querySelector('#bStart');
+    if(sb)sb.innerHTML=(isL?'Mulai belajar':'Mulai latihan')+' <span>↗</span>';
+  }
+  document.querySelector('#bModeQuiz').onclick=()=>{bSessionMode='quiz';bSyncSessionMode()};
+  document.querySelector('#bModeLearn').onclick=()=>{bSessionMode='learn';bSyncSessionMode()};
   document.querySelector('#bMoodCasual').onclick=()=>{bMood='casual';bUpdateMeta()};
   document.querySelector('#bMoodSerious').onclick=()=>{bMood='serious';bUpdateMeta()};
   document.querySelector('#bTimeModeGroup').onclick=e=>{
@@ -199,7 +219,7 @@ function bSetup(){
     bTime=+b.dataset.val||20;
     document.querySelectorAll('#bSecondsGroup button').forEach(x=>{let on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-checked',String(on))});
   };
-  document.querySelector('#bStart').onclick=()=>bStart();
+  document.querySelector('#bStart').onclick=()=>bSessionMode==='learn'?bStartLearn():bStart();
 
   let items=babs.map(m=>{
     let list=(window.BUNPOU_DATA||[]).filter(x=>x.bab===m.bab);
@@ -492,6 +512,76 @@ async function bFinish(){
     let a=missed[Number(btn.dataset.brep)];
     if(a&&window.openQuestionReport)openQuestionReport({mode:'bunpou',day:a.q.bab,question:a.q.indonesian,expected:a.q.answer,userAnswer:a.typed||''});
   });
+}
+
+function bChoices(q){
+  let all=(window.BUNPOU_DATA||[]).filter(x=>x.answer!==q.answer);
+  let sameBab=all.filter(x=>x.bab===q.bab);
+  let src=sameBab.length>=3?sameBab:all;
+  let picks=[];
+  let seen=new Set([q.answer]);
+  let pool=src.slice();
+  for(let i=pool.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  for(let item of pool){
+    if(picks.length>=3)break;
+    if(!seen.has(item.answer)){seen.add(item.answer);picks.push(item.answer)}
+  }
+  let opts=[q.answer,...picks];
+  for(let i=opts.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]]}
+  return opts;
+}
+
+function bStartLearn(){
+  let pool=bPool().slice();
+  if(!pool.length)return;
+  for(let i=pool.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+  let idx=0,done=0,autoT=null,curBab=bSelected;
+  function stopL(){clearTimeout(autoT);autoT=null}
+  function drawCard(){
+    stopL();
+    if(idx>=pool.length){
+      bbox.innerHTML=`<button class="back" id="blBack" type="button">← Kembali ke pengaturan</button><div class="card quiz-card learn-card"><div class="learn-eyebrow">SESI BELAJAR SELESAI ✦</div><h2 style="font:30px Georgia,serif;font-weight:400;margin:8px 0">Mantap! Semua pola sudah dikenal.</h2><p class="quiz-prompt">Kamu telah meninjau ${done} frasa Bunpou Bab ${String(curBab).padStart(2,'0')} tanpa tekanan waktu.</p><div class="result-actions"><button class="primary" id="blToQuiz" type="button">Lanjut ke Kuis Ketik ↗</button><button class="secondary" id="blAgain" type="button">Belajar lagi</button><button class="secondary" id="blSet" type="button">Pengaturan</button></div></div>`;
+      document.querySelector('#blBack').onclick=document.querySelector('#blSet').onclick=bSetup;
+      document.querySelector('#blAgain').onclick=bStartLearn;
+      document.querySelector('#blToQuiz').onclick=()=>{bSessionMode='quiz';bStart()};
+      return;
+    }
+    let q=pool[idx];
+    let opts=bChoices(q);
+    let answered=false;
+    bbox.innerHTML=`<div class="learn-top"><button class="back" id="blBack" type="button">← Kembali ke pengaturan</button><div class="learn-meta"><span class="learn-chip">Bab ${q.bab}</span><span class="learn-count">Kartu ${idx+1} / ${pool.length}</span></div></div>
+      <div class="learn-progress"><span style="width:${Math.round(idx/pool.length*100)}%"></span></div>
+      <div class="card quiz-card learn-card" id="blCard">
+        <div class="learn-eyebrow">KENALI POLA · TANPA NILAI</div>
+        <div class="bunpou-question" style="margin:12px 0 6px">${bEsc(q.indonesian)}</div>
+        <div class="learn-prompt">Pilih frasa Jepang yang tepat</div>
+        <div class="learn-options learn-options-stack" id="blOpts">${opts.map(o=>`<button type="button" class="learn-opt" data-opt="${bEsc(o)}">${bEsc(o)}</button>`).join('')}</div>
+        <div class="learn-reveal" id="blReveal" hidden><div class="learn-answer"><b>${bEsc(q.answer)}</b><span>${bEsc(q.indonesian)}</span></div><button class="secondary learn-next" id="blNext" type="button">Lanjut <span>→</span></button></div>
+        <div class="learn-toast" id="blToast" role="status"></div>
+      </div>
+      <div class="learn-foot"><button class="text-btn" id="blSkip" type="button">Lewati kartu ini</button><button class="text-btn" id="blReport" type="button">⚑ Lapor soal</button><button class="text-btn" id="blEnd" type="button">Akhiri belajar</button></div>`;
+    document.querySelector('#blBack').onclick=document.querySelector('#blEnd').onclick=()=>{stopL();bSetup()};
+    document.querySelector('#blSkip').onclick=()=>{stopL();idx++;drawCard()};
+    document.querySelector('#blReport').onclick=()=>{if(window.openQuestionReport)openQuestionReport({mode:'bunpou',day:q.bab,question:q.indonesian,expected:q.answer,userAnswer:''})};
+    document.querySelector('#blNext').onclick=()=>{stopL();idx++;drawCard()};
+    bbox.querySelectorAll('#blOpts button').forEach(btn=>btn.onclick=()=>{
+      if(answered)return;
+      answered=true;done++;
+      let ok=btn.dataset.opt===q.answer;
+      let card=document.querySelector('#blCard');
+      if(card){card.classList.remove('card-correct','card-wrong');void card.offsetWidth;card.classList.add(ok?'card-correct':'card-wrong')}
+      if(window.playAnswerSound)window.playAnswerSound(ok);
+      bbox.querySelectorAll('#blOpts button').forEach(b=>{
+        b.disabled=true;
+        if(b.dataset.opt===q.answer)b.classList.add('is-right');
+        else if(!ok&&b===btn)b.classList.add('is-wrong');
+      });
+      let rev=document.querySelector('#blReveal');if(rev)rev.hidden=false;
+      let tst=document.querySelector('#blToast');if(tst)tst.textContent=ok?'Tepat! Lanjut otomatis…':'Belum tepat — perhatikan polanya ya.';
+      if(ok){autoT=setTimeout(()=>{idx++;drawCard()},900)}
+    });
+  }
+  drawCard();
 }
 
 let _nb=document.querySelector('#navBunpou');if(_nb)_nb.onclick=()=>openBunpou();
