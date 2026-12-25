@@ -1681,3 +1681,15 @@ html[data-theme="dark"] .sr-tile b{color:#e6f2e5}
 html[data-theme="dark"] .sr-tile.good{background:rgba(74,222,128,.14);border-color:rgba(74,222,128,.32)}html[data-theme="dark"] .sr-tile.good b{color:#b7f4c9}
 html[data-theme="dark"] .sr-tile.mid{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.32)}html[data-theme="dark"] .sr-tile.mid b{color:#fde68a}
 html[data-theme="dark"] .sr-tile.low{background:rgba(248,113,113,.15);border-color:rgba(248,113,113,.35)}html[data-theme="dark"] .sr-tile.low b{color:#fecaca}
+/* Popup Apa yang Baru (What's New) */
+.wn-dialog{max-width:480px;width:calc(100vw - 28px);padding:22px;border-radius:20px}
+.wn-list{display:flex;flex-direction:column;gap:10px;margin:14px 0 18px}
+.wn-item{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;border-radius:12px;background:rgba(53,83,56,.05);border:1px solid rgba(53,83,56,.1)}
+.wn-ico{width:34px;height:34px;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:1.05rem;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.wn-item b{display:block;font-size:.88rem;color:#243c27;line-height:1.25}
+.wn-item p{margin:2px 0 0;font-size:.79rem;color:#556656;line-height:1.4}
+.wn-ok{margin:0 !important;width:100%}
+html[data-theme="dark"] .wn-item{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.1)}
+html[data-theme="dark"] .wn-ico{background:#223024}
+html[data-theme="dark"] .wn-item b{color:#e6f2e5}
+html[data-theme="dark"] .wn-item p{color:#a8bca6}

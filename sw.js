@@ -1,10 +1,10 @@
 // Service Worker ZuttoKanji — cache aset inti & seluruh materi latihan agar bisa dipakai 100% offline.
-const CACHE_NAME = 'zuttokanji-v80';
+const CACHE_NAME = 'zuttokanji-v81';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './style.css?v=80',
+  './style.css?v=81',
   './logo-zutto.webp',
   './icon-192.png',
   './icon-512.png',
@@ -20,6 +20,7 @@ const CORE_ASSETS = [
   './share-card.js?v=80',
   './combo.js?v=80',
   './gamify.js?v=80',
+  './whats-new.js?v=81',
   './report.js?v=67',
   './ads.js?v=68',
   './analytics.js?v=64',
