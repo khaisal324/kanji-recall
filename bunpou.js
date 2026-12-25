@@ -121,6 +121,7 @@ window.openBunpouBab=bab=>openBunpou(bab);
 function bCalcCount(n){if(!n)return 0;return bMood==='casual'?Math.max(1,Math.ceil(n*0.5)):n}
 
 function bSetup(){
+  if(window.comboReset)window.comboReset();
   if(!window.BUNPOU_DATA){if(bunpouLoading)bunpouLoading.then(()=>bSetup());else openBunpou();return}
   let babs=window.BUNPOU_BABS||[];
   if(!babs.some(x=>x.bab===bSelected))bSelected=babs[0]?babs[0].bab:1;
@@ -275,6 +276,7 @@ function bEndEarly(){
 }
 
 function bStart(){
+  if(window.comboReset)window.comboReset();
   let pool=bPool();
   if(!pool.length||(window.cloudUser&&(!cloudReady||syncing)))return;
   let n=bCalcCount(pool.length);
@@ -421,6 +423,7 @@ async function bFinish(){
   if(bFinishing)return;
   bFinishing=true;
   bStop();
+  if(window.comboReset)window.comboReset(true);
   let changes={},perDay={};
   for(const a of bAnswers){
     changes[bKey(a.q)]=a.ok;
@@ -475,6 +478,7 @@ async function bFinish(){
       <h2 style="font:32px Georgia,serif;font-weight:400">${bEndedByTotal?'Waktu sesi habis':bEndedEarly?'Sesi diakhiri':'Kerja bagus!'}</h2>
       <p class="quiz-prompt">${bEndedByTotal||bEndedEarly?'Soal yang belum dijawab dihitung salah.':'Pola kalimat makin menempel dengan latihan rutin.'}</p>
       <div class="result-number">${correct} / ${bAnswers.length}</div>
+      ${(window.comboMax&&window.comboMax()>=3)?`<div class="combo-res-pill">🔥 Rekor Combo: <b>${window.comboMax()}×</b></div>`:''}
       <p class="quiz-prompt">jawaban benar · ${bAnswers.length-correct} perlu diulang</p>
       <div class="session-summary">
         <div class="session-stat-grid">
@@ -499,6 +503,7 @@ async function bFinish(){
       <div class="ad-slot hidden" data-ad-slot="result"></div>
     </div>`;
   if(window.mountAllAdSlots)window.mountAllAdSlots();
+  if(window.animateResultScore)window.animateResultScore(bbox,correct,bAnswers.length);
   document.querySelector('#bResBack').onclick=document.querySelector('#bHome').onclick=bSetup;
   document.querySelector('#bAgain').onclick=()=>bStart();
   let bs=document.querySelector('#bShare');
@@ -506,7 +511,8 @@ async function bFinish(){
     let mTxt=babsArr.length===1?'Bab '+String(babsArr[0]).padStart(2,'0'):babsArr.length+' Bab';
     let durS=Math.max(0,Math.round((now-(bStartedAt||now))/1000));
     let dTxt=durS<60?durS+' dtk':Math.floor(durS/60)+'m '+(durS%60)+'d';
-    if(window.openShareCard)openShareCard({badge:'LATIHAN BUNPOU',title:acc>=90?'Luar Biasa!':acc>=70?'Kerja Bagus!':'Terus Semangat!',hero:acc+'%',heroSub:correct+' / '+bAnswers.length+' frasa benar',stats:[{label:'MATERI',value:mTxt},{label:'MOOD',value:bMood==='casual'?'Santai':'Serius'},{label:'DURASI',value:dTxt}],note:'Pola kalimat makin menempel sedikit demi sedikit.',filename:'zuttokanji-bunpou-'+acc+'.png',accent:'#5a379c'});
+    let cMax=window.comboMax?window.comboMax():0;
+    if(window.openShareCard)openShareCard({badge:'LATIHAN BUNPOU',title:acc>=90?'Luar Biasa!':acc>=70?'Kerja Bagus!':'Terus Semangat!',hero:acc+'%',heroSub:correct+' / '+bAnswers.length+' frasa benar',stats:[{label:'MATERI',value:mTxt},{label:cMax>=2?'MAX COMBO':'MOOD',value:cMax>=2?('🔥 '+cMax+'×'):(bMood==='casual'?'Santai':'Serius')},{label:'DURASI',value:dTxt}],note:'Pola kalimat makin menempel sedikit demi sedikit.',filename:'zuttokanji-bunpou-'+acc+'.png',accent:'#5a379c'});
   };
   bbox.querySelectorAll('[data-brep]').forEach(btn=>btn.onclick=()=>{
     let a=missed[Number(btn.dataset.brep)];

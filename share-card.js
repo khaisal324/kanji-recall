@@ -218,17 +218,19 @@
 
     ctx.textAlign = 'right';
     const todayStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    const rankInfo = window.getPlayerRank ? window.getPlayerRank() : null;
+    const rankStr = rankInfo ? `Lv.${rankInfo.level} ${rankInfo.rank.label}` : '';
     if(userName){
       ctx.fillStyle = '#2c5234';
       ctx.font = '700 26px system-ui, -apple-system, sans-serif';
       ctx.fillText('@' + userName.slice(0, 22), 948, 168);
       ctx.fillStyle = '#6b7e6d';
       ctx.font = '600 20px system-ui, -apple-system, sans-serif';
-      ctx.fillText(todayStr, 948, 198);
+      ctx.fillText((rankStr ? rankStr + ' · ' : '') + todayStr, 948, 198);
     }else{
       ctx.fillStyle = '#6b7e6d';
       ctx.font = '600 22px system-ui, -apple-system, sans-serif';
-      ctx.fillText(todayStr, 948, 182);
+      ctx.fillText((rankStr ? rankStr + ' · ' : '') + todayStr, 948, 182);
     }
 
     // 4. Pill kategori

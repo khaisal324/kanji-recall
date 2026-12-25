@@ -148,6 +148,85 @@ function renderAnkiAnalytics(){
     </div>`;
   let btn=document.querySelector('#trainWeakKanji');
   if(btn)btn.onclick=()=>{if(window.startWeakKanjiQuiz)window.startWeakKanjiQuiz(topWeak.map(x=>x.q))};
+  renderStudentReport();
+  if(window.renderAchievements)window.renderAchievements(false);
+  if(window.renderPlayerLevel)window.renderPlayerLevel();
+}
+
+let stuRepMode='kanji';
+function renderStudentReport(){
+  const host=document.getElementById('ankiAnalytics');
+  if(!host)return;
+  let box=document.getElementById('studentReportBlock');
+  if(!box){
+    box=document.createElement('div');
+    box.id='studentReportBlock';
+    box.className='anki-block sr-block';
+    host.appendChild(box);
+  }
+  const hist=Array.isArray(stats.history)?stats.history:[];
+  const bestMap={kanji:{},vocabulary:{},bunpou:{}};
+  for(const h of hist){
+    const m=h.mode==='vocabulary'?'vocabulary':h.mode==='bunpou'?'bunpou':'kanji';
+    const per=h.perDay||{};
+    for(const [dKey,v] of Object.entries(per)){
+      const d=Number(dKey),tot=Number(v.total)||0,cor=Number(v.correct)||0;
+      if(!d||!tot)continue;
+      const pct=Math.round(cor/tot*100);
+      if(bestMap[m][d]==null||pct>bestMap[m][d])bestMap[m][d]=pct;
+    }
+    if(!Object.keys(per).length&&Array.isArray(h.days)&&h.days.length===1&&Number(h.total)>0){
+      const d=Number(h.days[0]),pct=Math.round((Number(h.correct)||0)/Number(h.total)*100);
+      if(bestMap[m][d]==null||pct>bestMap[m][d])bestMap[m][d]=pct;
+    }
+  }
+  const kDays=typeof days!=='undefined'?days:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18,19,20,21,22,23,24,25,26,27,28,29];
+  const vDays=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18,20,21,22,23,24,25,26,27,28,29];
+  const bDays=Array.from({length:25},(_,i)=>i+1);
+  const list=stuRepMode==='vocabulary'?vDays:stuRepMode==='bunpou'?bDays:kDays;
+  const pfx=stuRepMode==='bunpou'?'Bab ':'Day ';
+  const cur=bestMap[stuRepMode]||{};
+  let goodN=0,midN=0,lowN=0,noneN=0;
+  const tiles=list.map(d=>{
+    let pct=cur[d];
+    if(pct==null&&stuRepMode==='kanji'){
+      let dm=dayMastery(d);
+      if(dm.seen>0)pct=dm.percent;
+    }
+    let cls='none',txt='—';
+    if(pct!=null){
+      txt=pct+'%';
+      if(pct>=80){cls='good';goodN++}
+      else if(pct>=50){cls='mid';midN++}
+      else{cls='low';lowN++}
+    }else noneN++;
+    return `<button type="button" class="sr-tile ${cls}" data-sr-day="${d}" title="Buka ${pfx}${String(d).padStart(2,'0')} (${txt})"><small>${pfx}${String(d).padStart(2,'0')}</small><b>${txt}</b></button>`;
+  }).join('');
+
+  box.innerHTML=`
+    <div class="anki-block-head">
+      <div><b>Rapor Pribadimu (Nilai Terbaik)</b><small style="display:block">Ketuk materi mana pun untuk langsung latihan.</small></div>
+      <div class="sr-tabs" role="tablist">
+        <button type="button" class="board-day-chip ${stuRepMode==='kanji'?'active':''}" data-srm="kanji">漢 Kanji</button>
+        <button type="button" class="board-day-chip ${stuRepMode==='vocabulary'?'active':''}" data-srm="vocabulary">語 Kotoba</button>
+        <button type="button" class="board-day-chip ${stuRepMode==='bunpou'?'active':''}" data-srm="bunpou">文 Bunpou</button>
+      </div>
+    </div>
+    <div class="sr-legend">
+      <span class="srl good">● Aman ≥80% (<b>${goodN}</b>)</span>
+      <span class="srl mid">● Poles 50–79% (<b>${midN}</b>)</span>
+      <span class="srl low">● Ulang &lt;50% (<b>${lowN}</b>)</span>
+      <span class="srl none">○ Belum (<b>${noneN}</b>)</span>
+    </div>
+    <div class="sr-grid">${tiles}</div>`;
+
+  box.querySelectorAll('[data-srm]').forEach(b=>b.onclick=()=>{stuRepMode=b.dataset.srm;renderStudentReport()});
+  box.querySelectorAll('[data-sr-day]').forEach(b=>b.onclick=()=>{
+    const d=Number(b.dataset.srDay)||1;
+    if(stuRepMode==='kanji'&&window.openKanjiSetup)window.openKanjiSetup(d);
+    else if(stuRepMode==='vocabulary'&&window.openVocabularyDay)window.openVocabularyDay(d);
+    else if(stuRepMode==='bunpou'&&window.openBunpouBab)window.openBunpouBab(d);
+  });
 }
 
 function renderStats(){
